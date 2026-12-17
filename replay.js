@@ -326,15 +326,7 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 15000);
   });
 
-  for (const screen of ['paper', 'replay']) {
-    get('show-' + screen).addEventListener('click', () => {
-      for (const id of ['paper', 'replay']) {
-        get('show-' + id).setAttribute('aria-pressed', String(id === screen));
-        get(id + '-view').hidden = id !== screen;
-      }
-      document.title = screen === 'paper' ? 'ARGOS · 모의투자' : 'ARGOS · 전략 재생';
-      if (screen === 'paper') pause();
-      else if (!report) load();
-    });
-  }
+  get('show-paper').addEventListener('click', pause);
+  get('show-compare').addEventListener('click', pause);
+  get('show-replay').addEventListener('click', () => { if (!report) load(); });
 })();

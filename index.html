@@ -8,8 +8,10 @@
   <title>ARGOS · 모의투자</title>
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="replay.css">
+  <link rel="stylesheet" href="compare.css">
   <script src="app.js" defer></script>
   <script src="replay.js" defer></script>
+  <script src="compare.js" defer></script>
 </head>
 <body>
   <header>
@@ -23,6 +25,7 @@
       <nav class="screens" aria-label="화면 선택">
         <button id="show-paper" aria-pressed="true" aria-controls="paper-view">모의 계좌</button>
         <button id="show-replay" aria-pressed="false" aria-controls="replay-view">전략 재생</button>
+        <button id="show-compare" aria-pressed="false" aria-controls="compare-view">모델 비교</button>
       </nav>
       <span id="link">로컬 연결 확인 중</span>
       <a href="dashboard.html" target="_blank" rel="noopener">예시 대시보드 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M5 5h10v10"/></svg></a>
@@ -320,6 +323,124 @@
         <p id="replay-reference"></p>
       </section>
       <footer><span id="replay-run-id"></span><span>로컬 재생 전용 · 외부 주문 없음</span></footer>
+    </div>
+  </main>
+  <main class="wrap" id="compare-view" hidden>
+    <div class="title bar">
+      <h1>모델 비교</h1>
+      <span class="tag">로컬 모의 응답</span>
+      <button id="compare-download" disabled>
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>
+        기록 저장 <small>JSON</small>
+      </button>
+    </div>
+    <p class="replay-caption">같은 사건을 두 모델로 분석합니다. 선정 모델만 실험 계좌의 후보를 정하며 외부 API 호출은 없습니다. <span id="compare-activity"></span></p>
+
+    <section id="compare-settings" aria-label="모델과 심사 설정">
+      <div class="bar">
+        <div class="inline"><b id="compare-version">적용본 확인 중</b><span id="compare-active"></span></div>
+        <div class="inline">
+          <button id="compare-reload">적용본 불러오기</button>
+          <button id="compare-rollback" disabled>이전 조합 복원</button>
+        </div>
+      </div>
+      <div class="compare-fields">
+        <label>종목 선정 모델
+          <select id="compare-provider" disabled>
+            <option value="openai">GPT · OpenAI</option>
+            <option value="anthropic">Claude · Anthropic</option>
+          </select>
+        </label>
+        <label>심사 방식
+          <select id="compare-mode" disabled>
+            <option value="sequential">순차 판단</option>
+            <option value="weighted">가중 조율</option>
+          </select>
+        </label>
+        <label>실험 시나리오
+          <select id="compare-scenario" disabled>
+            <option value="normal">정상 응답</option>
+            <option value="timeout">응답 시간 초과</option>
+            <option value="invalid">잘못된 응답 형식</option>
+            <option value="expired">후보와 신호 만료</option>
+            <option value="mismatch">보정 기준 불일치</option>
+          </select>
+        </label>
+        <button id="compare-preview" disabled>미리 보기</button>
+        <button id="compare-apply" disabled>새 조합 적용</button>
+      </div>
+      <div id="compare-weights" hidden>
+        <label for="compare-weight">선정 <output id="compare-selection-share" for="compare-weight">30%</output></label>
+        <input id="compare-weight" type="range" min="0" max="100" step="1" value="30" aria-label="종목 선정 반영 비율" disabled>
+        <label for="compare-weight">매매 <output id="compare-trade-share" for="compare-weight">70%</output></label>
+      </div>
+      <p id="compare-guidance"></p>
+      <p id="compare-status" role="status" hidden></p>
+      <p id="compare-error" role="alert" hidden></p>
+      <details id="compare-versions" hidden>
+        <summary>적용 이력</summary>
+        <div class="scroll" tabindex="0" role="region" aria-label="모델과 조율 설정 적용 이력">
+          <table>
+            <thead><tr><th>버전</th><th>작업</th><th>선정</th><th>방식</th><th>선정 반영 비율</th></tr></thead>
+            <tbody id="compare-history"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <div id="compare-result" hidden>
+      <section aria-labelledby="compare-config">
+        <div class="bar">
+          <h2 id="compare-config"></h2>
+          <small id="compare-day"></small>
+        </div>
+        <div id="compare-timeline" role="group" aria-label="판단 시각 선택"></div>
+        <div class="bar compare-filters">
+          <div id="compare-picks" role="group" aria-label="분석 종목"></div>
+          <small id="compare-merges"></small>
+        </div>
+        <div class="compare-signals">
+          <article id="compare-primary"></article>
+          <article id="compare-shadow"></article>
+          <article id="compare-verdict">
+            <h3 id="compare-stage"></h3>
+            <div class="compare-value"><strong id="compare-score"></strong><b id="compare-pass"></b></div>
+            <p id="compare-formula"></p>
+            <p id="compare-review"></p>
+            <small id="compare-order"></small>
+          </article>
+        </div>
+        <details>
+          <summary>모델과 신호 설정</summary>
+          <div class="scroll" tabindex="0" role="region" aria-label="재생에 사용한 두 모델의 레시피">
+            <table>
+              <thead><tr><th>역할</th><th>모델</th><th>버전</th><th>프롬프트</th><th>보정 기준</th><th>예측 구간</th><th>신호 유효 시간</th><th>후보 유효 시간</th></tr></thead>
+              <tbody id="compare-recipes"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <section aria-labelledby="compare-event-name">
+        <div class="bar">
+          <h2 id="compare-event-name"></h2>
+          <small>판단 시각까지 이용 가능했던 원자료</small>
+        </div>
+        <div id="compare-evidence"></div>
+      </section>
+      <section aria-labelledby="compare-ledger">
+        <div class="bar">
+          <h2 id="compare-ledger"></h2>
+          <small>실험 계좌 · 비교 모델은 주문 권한 없음</small>
+        </div>
+        <dl id="compare-account"></dl>
+        <div id="compare-totals"></div>
+        <table id="compare-results" aria-label="종목별 원본 제안과 심사 및 실험 체결">
+          <thead><tr><th>종목</th><th>선정 점수</th><th>비교 점수</th><th>매매 제안</th><th>심사 결과</th><th>실험 체결</th><th>비용</th></tr></thead>
+          <tbody id="compare-rows"></tbody>
+        </table>
+      </section>
+      <footer><span id="compare-run-id"></span><span>모의 응답 · 증권사 주문 없음</span></footer>
     </div>
   </main>
 </body>

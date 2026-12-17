@@ -319,6 +319,7 @@ function paint() {
   get('paper-activity').textContent = finished ? '앱이 종료되었습니다.' : !state ? '모의 계좌 상태를 확인할 수 없습니다.'
     : state.locked ? '모의 계좌 신규 주문 잠금 중' : state.pending ? '모의 계좌에서 예약 주문 대기 중'
     : active ? '모의 계좌의 거래는 계속 켜져 있습니다.' : '모의 계좌 거래 꺼짐';
+  get('compare-activity').textContent = get('paper-activity').textContent;
   get('background').hidden = !state || finished;
   if (!active) get('immediate').checked = true;
   get('status').textContent = active ? '거래 켜짐' : '거래 꺼짐';
@@ -418,6 +419,17 @@ for (const [id, name] of Object.entries(names)) {
   button.setAttribute('aria-label', name + ' 예제 실행');
   row.append(element('b', name), result, button);
   get('demos').append(row);
+}
+const screens = document.querySelectorAll('.screens [aria-controls]');
+for (const button of screens) {
+  button.addEventListener('click', () => {
+    for (const tab of screens) {
+      tab.setAttribute('aria-pressed', String(tab === button));
+      const view = get(tab.getAttribute('aria-controls'));
+      view.hidden = tab !== button;
+      if (!view.hidden) document.title = 'ARGOS · ' + view.querySelector('h1').textContent;
+    }
+  });
 }
 get('qty').addEventListener('input', drawOrder);
 get('symbol').addEventListener('change', () => {
