@@ -3,13 +3,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>Stock / 모의 운용 대시보드</title>
+<title>ARGOS · 예시 대시보드</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#152743;background:#f4f6fa;font:14px/1.55 'Segoe UI','Malgun Gothic',sans-serif;font-variant-numeric:tabular-nums}
 button,select{cursor:pointer;font:inherit;color:inherit;border:1px solid #d7dfea;background:white;border-radius:8px;padding:8px 13px}
 button:hover{border-color:#5374bc;background:#f0f5ff}button:focus-visible,select:focus-visible{outline:3px solid #7baced}
 aside{position:fixed;inset:0 auto 0 0;width:206px;background:#122642;color:#d9e3f5;padding:28px 16px;display:flex;flex-direction:column;gap:28px;overflow:auto}
-aside strong{padding:0 12px;letter-spacing:2px;font-size:19px;color:white}strong i{font-style:normal;color:#72ddcc}
+aside strong{padding:0 12px;letter-spacing:2px;font-size:19px;color:white;display:flex;gap:8px;align-items:center}
 nav{display:grid;gap:6px}nav button{background:none;border:0;text-align:left;padding:12px 14px}nav button:hover,nav .active{background:#27466e;color:white}
 aside small{margin-top:auto;color:#b6c7df;padding:12px}main{margin-left:206px;padding:0 4% 38px;max-width:1640px}
 header,.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
@@ -38,7 +38,10 @@ footer{color:#64768d;margin-top:22px;font-size:12px}#content>article+article{mar
 <link rel="stylesheet" href="studio.css">
 </head>
 <body>
-<aside><strong><i>▰</i> STOCK</strong><nav aria-label="메뉴"></nav><small>개인용 운용 화면<br>외부 통신 없음<br>설계 시안 02</small></aside>
+<aside><strong><svg viewBox="0 0 44 32" width="37" height="28" aria-hidden="true">
+  <path d="M2 16Q22 -9 42 16Q22 41 2 16Z" fill="none" stroke="currentColor" stroke-width="3"/>
+  <path d="M16 13v8m6-13v16m6-14v7" fill="none" stroke="#5ad8c2" stroke-width="3.5" stroke-linecap="round"/>
+</svg>ARGOS</strong><nav aria-label="메뉴"></nav><small>개인용 운용 화면<br>외부 통신 없음<br>설계 시안 02</small></aside>
 <main>
 <header><div><span class="badge demo">모의 · 예시 데이터</span>　국내주식　•••• 0421
 <small>12월 17일 14:35 KST · 별도 예시 화면 · 통합 앱의 모의 계좌와 독립</small></div>

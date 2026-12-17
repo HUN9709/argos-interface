@@ -3,57 +3,126 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="stock-session" content="offline">
+  <meta name="argos-session" content="offline">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
-  <title>Stock · 운용 제어</title>
+  <title>ARGOS · 모의투자</title>
   <link rel="stylesheet" href="app.css">
   <script src="app.js" defer></script>
 </head>
 <body>
-  <header><div class="wrap bar">
-    <strong class="brand"><i>▰</i> STOCK</strong><span id="link">로컬 연결 확인 중</span>
-    <a href="dashboard.html" target="_blank" rel="noopener">예시 대시보드 ↗</a>
-    <button data-action="exit" disabled>앱 종료</button>
-  </div></header>
+  <header>
+    <div class="wrap bar">
+      <strong class="brand">
+        <svg viewBox="0 0 44 32" width="40" height="30" aria-hidden="true">
+          <path d="M2 16Q22 -9 42 16Q22 41 2 16Z" fill="none" stroke="currentColor" stroke-width="3"/>
+          <path d="M16 13v8m6-13v16m6-14v7" fill="none" stroke="#20bba1" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>ARGOS
+      </strong>
+      <span id="link">로컬 연결 확인 중</span>
+      <a href="dashboard.html" target="_blank" rel="noopener">예시 대시보드 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M5 5h10v10"/></svg></a>
+      <button data-action="exit" disabled>앱 종료</button>
+    </div>
+  </header>
   <main class="wrap">
-    <div class="bar title"><h1>운용 제어</h1><span id="status">거래 꺼짐</span></div>
-    <div id="message" role="status">연결을 확인하고 있습니다.</div>
-    <section class="modes">
-      <article><div class="bar"><h2>모의투자</h2>
-        <button id="paper" role="switch" aria-checked="false" aria-label="모의투자" disabled>꺼짐</button></div>
-        <p>가상 계좌에서 주문과 체결을 시험합니다. 모드를 꺼도 앱을 종료하기 전까지 잔고는 유지됩니다.</p>
-      </article>
-      <article><div class="bar"><h2>실전투자 <small>주문 잠김</small></h2>
-        <button id="review" role="switch" aria-label="실전 준비 화면" aria-checked="false" disabled>준비 화면 열기</button></div>
-        <p id="reason">실전 연결 전 점검 항목만 볼 수 있습니다. 실제 계좌에 주문을 보내지 않습니다.</p>
-      </article>
-    </section>
+    <div class="title bar">
+      <h1>모의투자</h1>
+      <button id="paper" role="switch" aria-checked="false" aria-label="모의투자" disabled><span id="status">거래 꺼짐</span></button>
+      <button id="review" aria-expanded="false" aria-controls="preflight" disabled>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="8.5" width="13" height="9.5" rx="2"/><path d="M6 8.5V6a4 4 0 0 1 8 0v2.5M10 12v2.5"/></svg>
+        실전 주문 잠금 <span id="review-label">준비 항목</span>
+      </button>
+    </div>
+    <p id="message" role="status">로컬 앱과 연결하고 있습니다.</p>
+    <p id="background" hidden>직접 지정한 주문만 처리합니다. 브라우저를 닫아도 예약 주문은 유지되며 거래를 끄거나 앱을 종료하면 취소됩니다.</p>
+    <noscript>자바스크립트를 켜고 Argos.exe를 실행하세요.</noscript>
     <section id="preflight" hidden>
       <h2>실전 연결 전 확인</h2>
-      <p>실전 거래는 이 버전에서 사용할 수 없습니다. 계좌번호나 비밀키를 입력할 필요가 없습니다.</p>
-      <ul><li>증권사 실계좌 인증과 조회 전용 연결</li><li>보유 수량, 미체결, 미확인 주문 대조</li>
-      <li>위험 한도와 감시기 확인 후 별도 주문 승인</li></ul>
+      <p id="reason"></p>
+      <ul>
+        <li>증권사 인증과 조회 전용 연결</li>
+        <li>계좌 잔고와 미체결·미확인 주문 대조</li>
+        <li>위험 한도와 감시기 확인 후 사용자 승인</li>
+      </ul>
       <button data-action="live" disabled>실전 주문 켜기 · 미연결</button>
     </section>
-    <section class="account">
-      <div class="bar"><h2>로컬 모의 계좌</h2><small>005930　·　가상 체결가 <b id="price">—</b></small></div>
-      <div class="stats">
-        <div>주문 가능 현금<strong id="cash">—</strong></div>
-        <div>보유 수량<strong id="held">—</strong></div>
-        <div>체결 건수<strong id="count">—</strong></div>
+    <div class="workspace">
+      <section class="account">
+        <div class="balance">
+          <h2>총 평가 자산</h2>
+          <strong id="equity">—</strong>
+          <div class="pl"><span>누적 손익 <b id="profit">—</b></span><span>실현 손익 <b id="realized">—</b></span></div>
+        </div>
+        <div class="allocation" aria-label="자산 비중">
+          <svg viewBox="0 0 100 100" width="100" height="100" aria-hidden="true">
+            <circle cx="50" cy="50" r="41"/>
+            <g id="segments" transform="rotate(-90 50 50)"></g>
+            <text x="50" y="46">현금</text><text x="50" y="64" id="cash-ratio">—</text>
+          </svg>
+          <ul id="weights"></ul>
+        </div>
+        <dl class="stats">
+          <div><dt>보유 현금</dt><dd id="cash">—</dd></div>
+          <div><dt>주문 예약금</dt><dd id="reserved">—</dd></div>
+          <div><dt>주문 가능 현금</dt><dd id="available">—</dd></div>
+        </dl>
+      </section>
+
+      <section class="ticket">
+        <div class="bar"><h2>모의 주문</h2><span class="tag" id="timing">고정가 즉시 체결</span></div>
+        <label for="symbol">종목</label>
+        <select id="symbol" disabled><option value="">거래 종목 미연결</option></select>
+        <div class="bar quote"><span>가상 체결가</span><strong id="price">—</strong></div>
+        <div class="bar quantity">
+          <label for="qty">수량 <small>(주)</small></label>
+          <span id="held">보유 —</span>
+        </div>
+        <div class="stepper">
+          <button id="less" aria-label="1주 빼기" disabled>−</button>
+          <input id="qty" type="number" inputmode="numeric" value="1" min="1" max="10" step="1" disabled>
+          <button id="more" aria-label="1주 추가" disabled>+</button>
+        </div>
+        <p id="limits">종목별 보유 상한 10주 · 비용 0원</p>
+        <div class="bar notional"><span>주문 금액</span><strong id="amount">—</strong></div>
+        <label class="schedule" for="delayed">
+          <input id="delayed" type="checkbox" autocomplete="off" disabled>
+          30초 후 모의 주문
+        </label>
+        <div id="pending" hidden>
+          <div aria-live="polite"><strong id="pending-order"></strong><small id="due"></small></div>
+          <button data-action="cancel" disabled>예약 취소</button>
+        </div>
+        <div class="actions">
+          <button data-action="buy" disabled>모의 매수</button>
+          <button data-action="sell" disabled>모의 매도</button>
+        </div>
+        <p id="order-note" aria-live="polite">모의투자를 켜면 주문할 수 있습니다.</p>
+      </section>
+
+      <section class="portfolio">
+        <div class="bar"><h2>보유 현황</h2><small>가상 시세 · 원</small></div>
+        <table aria-label="종목별 보유 수량과 평가액">
+          <thead><tr><th scope="col">종목</th><th scope="col">보유</th><th scope="col" class="detail">매수 금액</th><th scope="col">평가액</th><th scope="col" class="detail">평가 손익</th></tr></thead>
+          <tbody id="positions"></tbody>
+        </table>
+      </section>
+    </div>
+
+    <section class="history">
+      <div class="bar"><h2>체결 내역 <span id="count">—</span></h2><small>누적 수수료 <b id="fees">—</b> · 최근 50건 · 한국 시간</small></div>
+      <p class="empty" id="empty">연결된 체결 내역이 없습니다.</p>
+      <div id="records" tabindex="0" role="region" aria-label="최근 체결 목록" hidden>
+        <table>
+          <thead><tr><th scope="col">체결 시각</th><th scope="col">종목</th><th scope="col">구분</th><th scope="col">수량</th><th scope="col">체결가</th><th scope="col">체결 금액</th><th scope="col">수수료</th><th scope="col">체결 후 보유</th></tr></thead>
+          <tbody id="fills"></tbody>
+        </table>
       </div>
-      <div class="bar actions">
-        <button class="buy" data-action="buy" disabled>모의 1주 매수</button>
-        <button data-action="sell" disabled>모의 1주 매도</button>
-        <small>보유 상한 10주 · 고정가 즉시 체결 · 비용 0원</small>
-      </div>
-      <div id="fills"></div>
     </section>
+
     <section class="diagnostics">
-      <div class="bar"><h2>모듈별 실행 확인</h2><small>독립 예제 · 위 계좌에 영향 없음</small></div>
+      <div class="bar"><h2>모듈별 실행 확인</h2><small>독립 예제 · 모의 계좌에 영향 없음</small></div>
       <div id="demos"></div>
     </section>
-    <footer>로컬 모의 전용 · 실시간 시세와 외부 AI 미연결 · 종료 시 가상 계좌 초기화</footer>
+    <footer><span id="storage">시작 시 거래 꺼짐</span><span>실시간 시세 · 외부 AI · 증권사 미연결</span></footer>
   </main>
 </body>
 </html>

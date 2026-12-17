@@ -3,12 +3,15 @@ const Studio = (() => {
   'use strict';
   const R = Recipes;
   const q = s => document.querySelector(s);
-  const key='stock.studio.demo.v2', haltKey=key+'.pause';
+  const key='argos.studio.demo.v2', haltKey=key+'.pause';
+  const previousKey='stock.studio.demo.v2';
   const fresh=()=>R.bundle(Object.fromEntries(R.modules.map(({id})=>[id,R.initialHistory(id)])),1);
   let stateData=fresh(), raw=null, durable=Boolean(navigator.locks), storageWarning='', saving=false;
   try {
     raw=localStorage.getItem(key);
-    if(raw!==null) stateData=R.loadBundle(JSON.parse(raw));
+    // Import past preferences on first use. New edits only write ARGOS keys.
+    const source=raw ?? localStorage.getItem(previousKey);
+    if(source!==null) stateData=R.loadBundle(JSON.parse(source));
     else {
       // Read v1 once without overwriting the original records.
       const legacy=R.modules.map(({id})=>{
@@ -22,7 +25,7 @@ const Studio = (() => {
     else storageWarning='저장 이력 검증 실패 · 기본값을 미리 보는 중입니다. 원본을 보존하고 적용을 중지했습니다.';
   }
   function readPause(){
-    try{return localStorage.getItem(haltKey)==='1';}catch{return false;}
+    try{return (localStorage.getItem(haltKey) ?? localStorage.getItem(previousKey+'.pause'))==='1';}catch{return false;}
   }
   function setPause(value){
     try{localStorage.setItem(haltKey,value?'1':'0');}catch{durable=false;}
