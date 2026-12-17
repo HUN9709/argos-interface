@@ -89,6 +89,12 @@ function drawAccount(s) {
     row.append(name, element('td', asset.held + '주'), element('td', number(asset.cost), 'detail'), element('td', number(value)), pnl);
     return row;
   }));
+  const watched = (s.soi?.active || []).map(code => {
+    const reasons = ['보유', '미체결', '미확인'].filter(role => s.soi.roles[role].includes(code));
+    if (!reasons.length) return '';
+    return (s.assets.find(a => a.symbol === code)?.name || code) + ' (' + reasons.join('·') + ')';
+  }).filter(Boolean);
+  get('paper-soi').textContent = '필수 감시 · ' + (watched.join(', ') || '보유, 미체결 또는 미확인 종목이 없습니다.');
 
   get('count').textContent = number(s.count) + '건';
   get('empty').hidden = !!s.count;
@@ -310,6 +316,9 @@ function paint() {
   const locked = sending || finished || !state;
   get('link').textContent = finished ? '앱 종료' : state?.tray ? '트레이 실행 중' : state ? '로컬 앱 연결됨' : '앱 미연결';
   get('link').classList.toggle('connected', !!state && !finished);
+  get('paper-activity').textContent = finished ? '앱이 종료되었습니다.' : !state ? '모의 계좌 상태를 확인할 수 없습니다.'
+    : state.locked ? '모의 계좌 신규 주문 잠금 중' : state.pending ? '모의 계좌에서 예약 주문 대기 중'
+    : active ? '모의 계좌의 거래는 계속 켜져 있습니다.' : '모의 계좌 거래 꺼짐';
   get('background').hidden = !state || finished;
   if (!active) get('immediate').checked = true;
   get('status').textContent = active ? '거래 켜짐' : '거래 꺼짐';

@@ -113,6 +113,7 @@ select{width:100%;padding:11px 12px;font-size:15px;font-weight:600}
 [data-action=sell]:enabled{background:var(--blue)}
 .actions button:enabled:hover{filter:brightness(.94)}
 .portfolio{grid-area:portfolio}
+#paper-soi{color:var(--muted);font-size:12px;margin-top:13px}
 table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;white-space:nowrap}
 .portfolio table,.scroll,#orders-wrap{margin-top:12px}
 th,td{padding:11px 7px;border-bottom:1px solid var(--line)}
