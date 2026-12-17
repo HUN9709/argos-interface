@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="stock-session" content="offline">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Stock · 운용 제어</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <strong class="brand"><i>▰</i> STOCK</strong><span id="link">로컬 연결 확인 중</span>
+    <a href="dashboard.html" target="_blank" rel="noopener">예시 대시보드 ↗</a>
+    <button data-action="exit" disabled>앱 종료</button>
+  </div></header>
+  <main class="wrap">
+    <div class="bar title"><h1>운용 제어</h1><span id="status">거래 꺼짐</span></div>
+    <div id="message" role="status">연결을 확인하고 있습니다.</div>
+    <section class="modes">
+      <article><div class="bar"><h2>모의투자</h2>
+        <button id="paper" role="switch" aria-checked="false" aria-label="모의투자" disabled>꺼짐</button></div>
+        <p>가상 계좌에서 주문과 체결을 시험합니다. 모드를 꺼도 앱을 종료하기 전까지 잔고는 유지됩니다.</p>
+      </article>
+      <article><div class="bar"><h2>실전투자 <small>주문 잠김</small></h2>
+        <button id="review" role="switch" aria-label="실전 준비 화면" aria-checked="false" disabled>준비 화면 열기</button></div>
+        <p id="reason">실전 연결 전 점검 항목만 볼 수 있습니다. 실제 계좌에 주문을 보내지 않습니다.</p>
+      </article>
+    </section>
+    <section id="preflight" hidden>
+      <h2>실전 연결 전 확인</h2>
+      <p>실전 거래는 이 버전에서 사용할 수 없습니다. 계좌번호나 비밀키를 입력할 필요가 없습니다.</p>
+      <ul><li>증권사 실계좌 인증과 조회 전용 연결</li><li>보유 수량, 미체결, 미확인 주문 대조</li>
+      <li>위험 한도와 감시기 확인 후 별도 주문 승인</li></ul>
+      <button data-action="live" disabled>실전 주문 켜기 · 미연결</button>
+    </section>
+    <section class="account">
+      <div class="bar"><h2>로컬 모의 계좌</h2><small>005930　·　가상 체결가 <b id="price">—</b></small></div>
+      <div class="stats">
+        <div>주문 가능 현금<strong id="cash">—</strong></div>
+        <div>보유 수량<strong id="held">—</strong></div>
+        <div>체결 건수<strong id="count">—</strong></div>
+      </div>
+      <div class="bar actions">
+        <button class="buy" data-action="buy" disabled>모의 1주 매수</button>
+        <button data-action="sell" disabled>모의 1주 매도</button>
+        <small>보유 상한 10주 · 고정가 즉시 체결 · 비용 0원</small>
+      </div>
+      <div id="fills"></div>
+    </section>
+    <section class="diagnostics">
+      <div class="bar"><h2>모듈별 실행 확인</h2><small>독립 예제 · 위 계좌에 영향 없음</small></div>
+      <div id="demos"></div>
+    </section>
+    <footer>로컬 모의 전용 · 실시간 시세와 외부 AI 미연결 · 종료 시 가상 계좌 초기화</footer>
+  </main>
+</body>
+</html>
