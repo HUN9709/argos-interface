@@ -33,7 +33,7 @@
       </button>
     </div>
     <p id="message" role="status">로컬 앱과 연결하고 있습니다.</p>
-    <p id="background" hidden>직접 지정한 주문만 처리합니다. 브라우저를 닫아도 예약 주문은 유지되며 거래를 끄거나 앱을 종료하면 취소됩니다.</p>
+    <p id="background" hidden>브라우저를 닫아도 30초 예약은 유지됩니다. 거래를 끄거나 앱을 종료하면 실행 전 예약이 취소됩니다.</p>
     <noscript>자바스크립트를 켜고 Argos.exe를 실행하세요.</noscript>
     <section id="preflight" hidden>
       <h2>실전 연결 전 확인</h2>
@@ -45,12 +45,16 @@
       </ul>
       <button data-action="live" disabled>실전 주문 켜기 · 미연결</button>
     </section>
+    <div id="stop" class="bar" hidden>
+      <div><strong id="lock-label">신규 주문 중지</strong><p id="stop-reason"></p></div>
+      <button data-action="reconcile" disabled>계좌 대조</button>
+    </div>
     <div class="workspace">
       <section class="account">
         <div class="balance">
-          <h2>총 평가 자산</h2>
+          <h2>총 평가 자산 <small id="day"></small></h2>
           <strong id="equity">—</strong>
-          <div class="pl"><span>누적 손익 <b id="profit">—</b></span><span>실현 손익 <b id="realized">—</b></span></div>
+          <div class="pl"><span>당일 손익 <b id="day_profit">—</b></span><span>누적 손익 <b id="profit">—</b></span><span>실현 손익 <b id="realized">—</b></span></div>
         </div>
         <div class="allocation" aria-label="자산 비중">
           <svg viewBox="0 0 100 100" width="100" height="100" aria-hidden="true">
@@ -65,13 +69,21 @@
           <div><dt>주문 예약금</dt><dd id="reserved">—</dd></div>
           <div><dt>주문 가능 현금</dt><dd id="available">—</dd></div>
         </dl>
+        <div class="flow-cost"><span>당일 순입금 <b id="daily_flow">—</b></span><span>수수료 <b id="daily_fees">—</b></span><span>세금 <b id="daily_taxes">—</b></span></div>
       </section>
 
       <section class="ticket">
-        <div class="bar"><h2>모의 주문</h2><span class="tag" id="timing">고정가 즉시 체결</span></div>
+        <div class="bar"><h2>모의 주문</h2><span class="tag" id="timing">즉시 체결</span></div>
         <label for="symbol">종목</label>
         <select id="symbol" disabled><option value="">거래 종목 미연결</option></select>
-        <div class="bar quote"><span>가상 체결가</span><strong id="price">—</strong></div>
+        <details id="repricing">
+          <summary class="quote"><span>가상 현재가</span><strong id="price">—</strong><span class="edit">시세 변경</span></summary>
+          <div class="inline">
+            <input type="number" id="quote-price" aria-label="새 가상 현재가 (원)" min="1" max="100000000" step="1" inputmode="numeric" placeholder="1~1억 원" disabled>
+            <button data-action="quote" disabled>적용</button>
+          </div>
+          <small>선택한 종목의 평가와 이후 체결에 적용됩니다.</small>
+        </details>
         <div class="bar quantity">
           <label for="qty">수량 <small>(주)</small></label>
           <span id="held">보유 —</span>
@@ -81,12 +93,13 @@
           <input id="qty" type="number" inputmode="numeric" value="1" min="1" max="10" step="1" disabled>
           <button id="more" aria-label="1주 추가" disabled>+</button>
         </div>
-        <p id="limits">종목별 보유 상한 10주 · 비용 0원</p>
-        <div class="bar notional"><span>주문 금액</span><strong id="amount">—</strong></div>
-        <label class="schedule" for="delayed">
-          <input id="delayed" type="checkbox" autocomplete="off" disabled>
-          30초 후 모의 주문
-        </label>
+        <p id="limits">종목별 보유 상한 10주</p>
+        <div class="bar notional"><span>주문 금액 <small>비용 제외</small></span><strong id="amount">—</strong></div>
+        <div class="schedule" role="radiogroup" aria-label="체결 방식">
+          <label><input type="radio" id="immediate" name="timing" checked autocomplete="off" disabled>즉시</label>
+          <label><input type="radio" id="staged" name="timing" autocomplete="off" disabled>직접 체결</label>
+          <label><input type="radio" id="delayed" name="timing" autocomplete="off" disabled>30초 예약</label>
+        </div>
         <div id="pending" hidden>
           <div aria-live="polite"><strong id="pending-order"></strong><small id="due"></small></div>
           <button data-action="cancel" disabled>예약 취소</button>
@@ -107,16 +120,96 @@
       </section>
     </div>
 
-    <section class="history">
-      <div class="bar"><h2>체결 내역 <span id="count">—</span></h2><small>누적 수수료 <b id="fees">—</b> · 최근 50건 · 한국 시간</small></div>
-      <p class="empty" id="empty">연결된 체결 내역이 없습니다.</p>
-      <div id="records" tabindex="0" role="region" aria-label="최근 체결 목록" hidden>
-        <table>
-          <thead><tr><th scope="col">체결 시각</th><th scope="col">종목</th><th scope="col">구분</th><th scope="col">수량</th><th scope="col">체결가</th><th scope="col">체결 금액</th><th scope="col">수수료</th><th scope="col">체결 후 보유</th></tr></thead>
-          <tbody id="fills"></tbody>
+    <section class="orders">
+      <div class="bar"><h2>미체결 주문 <span id="open-count">—</span></h2><small id="open-note">직접 체결을 선택하면 현금 또는 주식을 먼저 예약합니다.</small></div>
+      <div id="orders-wrap" hidden>
+        <table aria-label="미체결 주문과 허용 동작">
+          <thead><tr><th>종목 · 구분</th><th>상태</th><th>지정가</th><th>잔량 / 주문</th><th>예약</th><th>체결·취소 처리</th></tr></thead>
+          <tbody id="open-orders"></tbody>
         </table>
       </div>
     </section>
+
+    <section class="history">
+      <nav aria-label="계좌 내역">
+        <button data-view="history" aria-controls="history" aria-pressed="true">체결 내역 <span id="count">—</span></button>
+        <button data-view="funding" aria-controls="funding" aria-pressed="false">입출금</button>
+        <button data-view="settling" aria-controls="settling" aria-pressed="false">결제 예정</button>
+        <button data-view="days" aria-controls="days" aria-pressed="false">일별 손익</button>
+      </nav>
+      <div id="history">
+        <div class="bar caption"><span>누적 수수료 <b id="fees">—</b> · 세금 <b id="taxes">—</b></span><span>최근 50건 · 체결 시각은 한국 시간</span></div>
+        <p class="empty" id="empty">연결된 체결 내역이 없습니다.</p>
+        <div id="records" class="scroll" tabindex="0" role="region" aria-label="최근 체결 목록" hidden>
+          <table>
+            <thead><tr><th>모의일 · 체결 시각</th><th>종목</th><th>구분</th><th>수량</th><th>체결가</th><th>체결 금액</th><th>수수료</th><th>세금</th><th>체결 후 보유</th><th>결제일</th></tr></thead>
+            <tbody id="fills"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="funding" hidden>
+        <div class="bar caption"><span>출금 가능 <b id="withdrawable">—</b> · 누적 순입금 <b id="net_flow">—</b></span><span>가상 자금 입출금은 손익에서 제외됩니다.</span></div>
+        <div class="inline cash-form">
+          <input type="number" id="cash-amount" aria-label="모의 입출금 금액 (원)" min="1" max="1000000000" step="1" inputmode="numeric" placeholder="1~10억 원" disabled>
+          <button data-action="cash" data-sign="1" disabled>모의 입금</button>
+          <button data-action="cash" data-sign="-1" disabled>모의 출금</button>
+        </div>
+        <div class="scroll" tabindex="0" role="region" aria-label="입출금 내역">
+          <table><thead><tr><th>모의일</th><th>처리 시각</th><th>구분</th><th>금액</th><th>처리 후 현금</th></tr></thead><tbody id="movements"></tbody></table>
+        </div>
+      </div>
+      <div id="settling" hidden>
+        <div class="bar caption"><span>결제 전 매도 대금 <b id="unsettled">—</b></span><span>보유 현금에 이미 반영된 금액입니다.</span></div>
+        <div class="scroll" tabindex="0" role="region" aria-label="결제 예정 금액">
+          <table><thead><tr><th>결제 예정일</th><th>매수 대금</th><th>매도 대금</th><th>순결제액</th></tr></thead><tbody id="settlements"></tbody></table>
+        </div>
+      </div>
+      <div id="days" hidden>
+        <div class="bar caption"><span>전일 마감 자산 <b id="previous_close">—</b></span><span>당일 손익은 평가 자산에서 전일 마감 자산과 순입금을 뺀 값입니다.</span></div>
+        <div class="scroll" tabindex="0" role="region" aria-label="일별 마감 내역">
+          <table><thead><tr><th>모의일</th><th>마감 자산</th><th>순입금</th><th>수수료</th><th>세금</th><th>순손익</th></tr></thead><tbody id="daily"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <details id="scenarios">
+      <summary>모의 시나리오 <span id="policy">거래비용 · 날짜 · 장애 복구</span></summary>
+      <div class="lab">
+        <div>
+          <h3>거래비용</h3>
+          <p>모의 규칙은 주문 시 고정됩니다. 기존 미체결 주문에는 계속 이전 규칙을 적용합니다.</p>
+          <button data-action="costs" aria-pressed="false" disabled>비용 적용</button>
+        </div>
+        <div>
+          <h3>거래일 <span id="scenario-day"></span></h3>
+          <p>오늘의 손익을 마감하고 다음 평일로 이동합니다. 거래는 중지되며 저장된 날짜는 되돌릴 수 없습니다.</p>
+          <button data-action="next_day" disabled>다음 모의 거래일</button>
+        </div>
+        <div class="inject">
+          <h3>외부 주문과 응답 유실</h3>
+          <p>선택한 주문을 현재 모의 계좌에 기록합니다. 외부 주문은 취소할 수 없으며 미확인 주문이 생기면 거래가 잠깁니다.</p>
+          <div class="inline">
+            <select id="test-symbol" aria-label="시험 종목" disabled></select>
+            <select id="test-side" aria-label="시험 주문 방향" disabled><option value="buy">매수</option><option value="sell">매도</option></select>
+            <input id="test-qty" type="number" value="1" min="1" max="10" step="1" inputmode="numeric" aria-label="시험 수량 (주)" disabled>
+          </div>
+          <div class="inline">
+            <button data-action="external" disabled>외부 주문 반영</button>
+            <button data-action="unknown" disabled>미확인 주문 생성</button>
+          </div>
+          <small id="test-hint"></small>
+        </div>
+        <div class="recover">
+          <h3>계좌 대조와 복구</h3>
+          <p id="recovery-note">대조 후 거래는 꺼진 상태로 남습니다. 잔고와 주문을 확인한 뒤 직접 재개하세요.</p>
+          <div class="inline">
+            <button id="audit" disabled>계좌 대조</button>
+            <button id="resume" disabled>모의투자 재개</button>
+          </div>
+          <ol id="events" aria-label="최근 운영 기록"></ol>
+        </div>
+      </div>
+    </details>
 
     <section class="diagnostics">
       <div class="bar"><h2>모듈별 실행 확인</h2><small>독립 예제 · 모의 계좌에 영향 없음</small></div>
