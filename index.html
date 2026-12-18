@@ -9,9 +9,11 @@
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="replay.css">
   <link rel="stylesheet" href="compare.css">
+  <link rel="stylesheet" href="lab.css">
   <script src="app.js" defer></script>
   <script src="replay.js" defer></script>
   <script src="compare.js" defer></script>
+  <script src="lab.js" defer></script>
 </head>
 <body>
   <header>
@@ -26,6 +28,7 @@
         <button id="show-paper" aria-pressed="true" aria-controls="paper-view">모의 계좌</button>
         <button id="show-replay" aria-pressed="false" aria-controls="replay-view">전략 재생</button>
         <button id="show-compare" aria-pressed="false" aria-controls="compare-view">모델 비교</button>
+        <button id="show-lab" aria-pressed="false" aria-controls="lab-view">강화학습</button>
       </nav>
       <span id="link">로컬 연결 확인 중</span>
       <a href="dashboard.html" target="_blank" rel="noopener">예시 대시보드 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M5 5h10v10"/></svg></a>
@@ -441,6 +444,130 @@
         </table>
       </section>
       <footer><span id="compare-run-id"></span><span>모의 응답 · 증권사 주문 없음</span></footer>
+    </div>
+  </main>
+  <main class="wrap" id="lab-view" hidden>
+    <div class="title bar">
+      <h1>강화학습</h1>
+      <span class="tag">오프라인 실험</span>
+      <button id="lab-download" disabled>
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>
+        기록 저장 <small>JSON</small>
+      </button>
+    </div>
+    <p class="replay-caption">가상 시세와 모의 LLM 응답으로 독립 계좌를 비교합니다. 외부 API 호출과 실제 주문은 없습니다. <span id="lab-activity"></span></p>
+    <section id="lab-settings" aria-label="실험 실행">
+      <div class="bar">
+        <div>
+          <h2>6종목 공유 Q 학습</h2>
+          <p class="lab-hint">같은 시각에 확정된 1분봉과 5분봉을 각각 3개씩 사용합니다.</p>
+        </div>
+        <div class="inline">
+          <label for="lab-scenario">입력 자료</label>
+          <select id="lab-scenario">
+            <option value="normal">기본 시세</option>
+            <option value="gap">데이터 단절</option>
+          </select>
+          <button id="lab-run">새 실험 실행</button>
+        </div>
+      </div>
+      <div id="lab-working" hidden>
+        <progress id="lab-progress" max="100" value="0" aria-label="실험 진행률"></progress>
+        <small id="lab-percent"></small>
+      </div>
+      <p id="lab-status" role="status" hidden></p>
+      <p id="lab-error" role="alert" hidden></p>
+      <button id="lab-refresh" hidden>실험 상태 다시 확인</button>
+    </section>
+    <div id="lab-result" hidden>
+      <div class="bar lab-toolbar">
+        <div class="inline">
+          <h2 id="lab-scope"></h2>
+          <small id="lab-dates"></small>
+        </div>
+        <div class="inline">
+          <label for="lab-period">평가 구간</label>
+          <select id="lab-period">
+            <option value="validation">검증</option>
+            <option value="test" selected>최종 평가</option>
+          </select>
+          <label for="lab-seed">학습 시드</label>
+          <select id="lab-seed"></select>
+        </div>
+      </div>
+      <div class="lab-overview">
+        <section aria-labelledby="lab-chart-title">
+          <div class="bar">
+            <h2 id="lab-chart-title">비용 차감 수익률</h2>
+            <span id="lab-point"></span>
+          </div>
+          <svg id="lab-chart" role="img" aria-label="전략별 누적 수익률 변화"></svg>
+          <div id="lab-legend" role="group" aria-label="상세 결과를 볼 전략 선택"></div>
+          <p id="lab-gap" class="lab-hint" hidden>주황색 구간은 시세가 끊겨 보상과 샤프지수 계산에서 제외했습니다.</p>
+        </section>
+        <section id="lab-gate" aria-labelledby="lab-gate-title">
+          <div class="bar"><h2 id="lab-gate-title">모델 승격 심사</h2><b id="lab-decision"></b></div>
+          <p class="lab-hint">검증과 최종 평가의 모든 시드를 함께 심사합니다.</p>
+          <ul id="lab-criteria"></ul>
+          <details id="lab-gate-details">
+            <summary>사전 기준과 측정값</summary>
+            <dl id="lab-checks"></dl>
+            <ul id="lab-reasons"></ul>
+          </details>
+          <p class="lab-hint">실험 결과는 자동으로 적용되지 않습니다.</p>
+        </section>
+      </div>
+      <section aria-labelledby="lab-title">
+        <div class="bar">
+          <h2 id="lab-title">전략별 성과</h2>
+          <small id="lab-assumptions"></small>
+        </div>
+        <table id="lab-metrics" aria-label="선택한 평가 구간과 시드의 실험 계좌별 성과">
+          <thead>
+            <tr>
+              <th>종목 선정 · 매매</th><th>순수익률</th><th>최대 낙폭</th><th>샤프지수</th><th>회전율</th>
+              <th>체결</th><th>거래비용</th><th>추론 P95</th><th>실패율</th><th>AI 비용</th>
+            </tr>
+          </thead>
+          <tbody id="lab-rows"></tbody>
+        </table>
+        <p class="lab-hint">전략 이름을 누르면 그래프와 아래 판단 기록이 바뀝니다. E는 A의 주문 한도 안에서 위험 축소만 학습합니다.</p>
+        <details>
+          <summary>전략과 지표 읽는 법</summary>
+          <ul>
+            <li>A와 C는 가격·거래량으로, B와 D는 모의 LLM으로 후보를 선정합니다. A와 B는 고정 규칙, C와 D는 학습한 정책으로 매매를 판단합니다.</li>
+            <li>H는 하루에 한 번 6종목을 같은 한도 안에서 매수해 그날 종료까지 보유합니다. 각 종목은 10%와 10주를 넘지 않게 매수를 심사합니다.</li>
+            <li>매일 같은 초기 금액으로 시작해 손익을 누적합니다. 장 마감에는 보유분을 시가로 평가하며 강제 매도 비용은 더하지 않습니다.</li>
+            <li>샤프지수는 무위험 수익률을 0으로 두고 5분 수익률로 계산한 값입니다. 연 단위로 환산하지 않으며 계산할 수 없는 값은 ‘—’로 표시합니다.</li>
+            <li>회전율은 매수·매도 대금 합계를 초기 자산으로 나눈 값입니다. 추론 P95는 추론 시간의 95번째 백분위수입니다.</li>
+            <li>지연과 실패는 로컬에서 측정합니다. AI 비용은 외부 모델 호출료만 포함하며 이 실험에서는 발생하지 않습니다.</li>
+          </ul>
+        </details>
+      </section>
+      <section aria-labelledby="lab-trace-title">
+        <div class="bar"><h2 id="lab-trace-title"></h2><small id="lab-activity-note"></small></div>
+        <p class="lab-hint">시점마다 대표 종목 한 건을 표시합니다. 보상은 다음 5분 동안의 계좌 전체 손익입니다. 시각을 누르면 판단 사유와 ID가 나옵니다. 전체 종목의 판단은 기록 저장으로 확인할 수 있습니다.</p>
+        <div class="scroll" tabindex="0" role="region" aria-label="판단과 비용 내역">
+          <table id="lab-journal">
+            <thead><tr><th>한국 시각</th><th>종목</th><th>제안</th><th>승인 비중</th><th>결과</th><th>체결가</th><th>비용</th><th>보상</th></tr></thead>
+            <tbody id="lab-trace"></tbody>
+          </table>
+        </div>
+        <div id="lab-reason" aria-live="polite"></div>
+      </section>
+      <section aria-labelledby="lab-training-title">
+        <div class="bar"><h2 id="lab-training-title">훈련과 평가 구간</h2><small id="lab-model"></small></div>
+        <dl id="lab-periods"></dl>
+        <div class="scroll" tabindex="0" role="region" aria-label="시드별 학습 결과">
+          <table>
+            <thead><tr><th>시드</th><th>훈련 반복</th><th>매매 표본</th><th>위험 표본</th><th>제외</th><th>매매 상태</th><th>위험 상태</th><th>훈련 시간</th></tr></thead>
+            <tbody id="lab-training"></tbody>
+          </table>
+        </div>
+        <p class="lab-hint">데이터가 끊긴 구간은 이어서 학습하지 않습니다. 시드는 학습의 무작위 초기값을 정합니다.</p>
+        <details><summary>선택한 모델 식별자</summary><dl id="lab-ids"></dl></details>
+      </section>
+      <footer><span id="lab-run-id"></span><span>합성 자료 · 실험 전용 · 모의 계좌 분리</span></footer>
     </div>
   </main>
 </body>

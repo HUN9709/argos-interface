@@ -326,7 +326,8 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 15000);
   });
 
-  get('show-paper').addEventListener('click', pause);
-  get('show-compare').addEventListener('click', pause);
+  for (const tab of screens) {
+    if (tab.id !== 'show-replay') tab.addEventListener('click', pause);
+  }
   get('show-replay').addEventListener('click', () => { if (!report) load(); });
 })();

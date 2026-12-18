@@ -320,6 +320,7 @@ function paint() {
     : state.locked ? '모의 계좌 신규 주문 잠금 중' : state.pending ? '모의 계좌에서 예약 주문 대기 중'
     : active ? '모의 계좌의 거래는 계속 켜져 있습니다.' : '모의 계좌 거래 꺼짐';
   get('compare-activity').textContent = get('paper-activity').textContent;
+  get('lab-activity').textContent = get('paper-activity').textContent;
   get('background').hidden = !state || finished;
   if (!active) get('immediate').checked = true;
   get('status').textContent = active ? '거래 켜짐' : '거래 꺼짐';
