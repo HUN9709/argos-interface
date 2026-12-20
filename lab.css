@@ -18,6 +18,13 @@
 #lab-download svg{stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
 #lab-settings,#lab-result>section{margin-top:17px}
 #lab-settings{padding-block:16px}
+#lab-settings .lab-config{margin-top:12px;border-top:1px solid var(--line);padding-top:12px;align-items:flex-start;flex-wrap:wrap;gap:12px}
+#lab-view #lab-clock{margin:0;max-width:100%}
+#lab-clock summary{line-height:34px;cursor:pointer}
+.lab-offsets{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}
+.lab-offsets input{display:block;width:118px;font:inherit;color:var(--ink);margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:6px}
+#lab-observations{display:flex;justify-content:space-between;gap:6px 20px;flex-wrap:wrap;color:var(--muted);font-size:13px;line-height:1.7;margin:12px 2px}
+#lab-observations strong{color:var(--ink);font-weight:600}
 #lab-run:enabled{background:var(--blue);border-color:transparent;color:white}
 #lab-run:enabled:hover{background:#1a47ae}
 #lab-working{display:flex;align-items:center;gap:14px;margin-top:12px}

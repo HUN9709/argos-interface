@@ -10,10 +10,16 @@
   <link rel="stylesheet" href="replay.css">
   <link rel="stylesheet" href="compare.css">
   <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="shadow.css">
+  <link rel="stylesheet" href="broker.css">
+  <link rel="stylesheet" href="feed.css">
   <script src="app.js" defer></script>
   <script src="replay.js" defer></script>
   <script src="compare.js" defer></script>
   <script src="lab.js" defer></script>
+  <script src="shadow.js" defer></script>
+  <script src="broker.js" defer></script>
+  <script src="feed.js" defer></script>
 </head>
 <body>
   <header>
@@ -29,6 +35,9 @@
         <button id="show-replay" aria-pressed="false" aria-controls="replay-view">전략 재생</button>
         <button id="show-compare" aria-pressed="false" aria-controls="compare-view">모델 비교</button>
         <button id="show-lab" aria-pressed="false" aria-controls="lab-view">강화학습</button>
+        <button id="show-shadow" aria-pressed="false" aria-controls="shadow-view">전략 진단</button>
+        <button id="show-broker" aria-pressed="false" aria-controls="broker-view">주문 연동</button>
+        <button id="show-feed" aria-pressed="false" aria-controls="feed-view">시세 수집</button>
       </nav>
       <span id="link">로컬 연결 확인 중</span>
       <a href="dashboard.html" target="_blank" rel="noopener">예시 대시보드 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M5 5h10v10"/></svg></a>
@@ -45,6 +54,7 @@
       </button>
     </div>
     <p id="message" role="status">로컬 앱과 연결하고 있습니다.</p>
+    <p id="paper-profile" hidden></p>
     <p id="background" hidden>브라우저를 닫아도 30초 예약은 유지됩니다. 거래를 끄거나 앱을 종료하면 실행 전 예약이 취소됩니다.</p>
     <noscript>자바스크립트를 켜고 Argos.exe를 실행하세요.</noscript>
     <section id="preflight" hidden>
@@ -228,7 +238,7 @@
       <div class="bar"><h2>모듈별 실행 확인</h2><small>독립 예제 · 모의 계좌에 영향 없음</small></div>
       <div id="demos"></div>
     </section>
-    <footer><span id="storage">시작 시 거래 꺼짐</span><span>실시간 시세 · 외부 AI · 증권사 미연결</span></footer>
+    <footer><span id="storage">시작 시 거래 꺼짐</span><span>키움 모의투자 키 등록은 상단의 시세 수집 탭에서 할 수 있습니다.</span></footer>
   </main>
   <main class="wrap" id="replay-view" hidden>
     <div class="title bar">
@@ -460,15 +470,31 @@
       <div class="bar">
         <div>
           <h2>6종목 공유 Q 학습</h2>
-          <p class="lab-hint">같은 시각에 확정된 1분봉과 5분봉을 각각 3개씩 사용합니다.</p>
+          <p class="lab-hint">5분마다 입력 마감까지 도착한 1분봉과 5분봉을 각각 3개씩 사용합니다.</p>
         </div>
         <div class="inline">
           <label for="lab-scenario">입력 자료</label>
           <select id="lab-scenario">
             <option value="normal">기본 시세</option>
             <option value="gap">데이터 단절</option>
+            <option value="delay">시세 1초 지연</option>
           </select>
           <button id="lab-run">새 실험 실행</button>
+        </div>
+      </div>
+      <div class="bar lab-config">
+        <details id="lab-clock">
+          <summary>실험 시간 설정</summary>
+          <div class="lab-offsets">
+            <label>입력 대기 (ms)<input type="number" id="lab-wait" min="0" max="299999" step="1" value="0" required></label>
+            <label>판단 처리 (ms)<input type="number" id="lab-compute" min="0" max="299999" step="1" value="0" required></label>
+            <label>주문 준비 (ms)<input type="number" id="lab-submit" min="0" max="299999" step="1" value="0" required></label>
+          </div>
+          <p class="lab-hint">각 단계의 시간을 더합니다. 합계는 5분 미만이어야 합니다. 주문 가능 시각이 지난 뒤의 틱만 체결에 사용합니다.</p>
+        </details>
+        <div class="inline" id="lab-history-box" hidden>
+          <label for="lab-history">최근 실험</label>
+          <select id="lab-history"></select>
         </div>
       </div>
       <div id="lab-working" hidden>
@@ -480,6 +506,7 @@
       <button id="lab-refresh" hidden>실험 상태 다시 확인</button>
     </section>
     <div id="lab-result" hidden>
+      <div id="lab-observations"></div>
       <div class="bar lab-toolbar">
         <div class="inline">
           <h2 id="lab-scope"></h2>
@@ -569,6 +596,402 @@
       </section>
       <footer><span id="lab-run-id"></span><span>합성 자료 · 실험 전용 · 모의 계좌 분리</span></footer>
     </div>
+  </main>
+  <main class="wrap" id="shadow-view" hidden>
+    <div class="title bar">
+      <h1>전략 진단</h1>
+      <span class="tag">가상 계좌 6개</span>
+      <button id="shadow-download" disabled>
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>
+        기록 저장 <small>JSON</small>
+      </button>
+    </div>
+    <p class="replay-caption">같은 합성 시세에서 모의 GPT·Claude와 학습 정책을 비교합니다. 외부 AI 호출과 실제 주문은 없습니다. <span id="shadow-activity"></span></p>
+    <section id="shadow-settings" aria-label="진단 조건">
+      <div class="bar">
+        <div class="inline">
+          <label for="shadow-scenario">시세</label>
+          <select id="shadow-scenario">
+            <option value="normal">기본 시세</option>
+            <option value="delay">시세 1초 지연</option>
+            <option value="gap">데이터 단절</option>
+          </select>
+          <label for="shadow-period">평가 구간</label>
+          <select id="shadow-period">
+            <option value="test">최종 평가</option>
+            <option value="validation">검증</option>
+          </select>
+          <label for="shadow-seed">학습 시드</label>
+          <select id="shadow-seed"><option>7</option><option>19</option><option>43</option></select>
+          <button id="shadow-run">새 진단 실행</button>
+        </div>
+        <div id="shadow-history-box" class="inline" hidden>
+          <label for="shadow-history">최근 진단</label>
+          <select id="shadow-history"></select>
+        </div>
+      </div>
+      <p id="shadow-status" role="status" hidden></p>
+      <p id="shadow-error" role="alert" hidden></p>
+      <button id="shadow-refresh" hidden>진단 상태 다시 확인</button>
+    </section>
+    <div id="shadow-result" hidden>
+      <div class="bar shadow-context"><span id="shadow-dates"></span><span id="shadow-assumptions"></span></div>
+      <div class="shadow-grid">
+        <section aria-labelledby="shadow-accounts-title">
+          <div class="bar">
+            <h2 id="shadow-accounts-title">계좌별 성과</h2>
+            <small>계좌를 선택해 판단 과정을 확인하세요.</small>
+          </div>
+          <table id="shadow-metrics" aria-label="가상 계좌별 평가 손익과 전체 체결">
+            <thead><tr><th>전략</th><th>자산 추이</th><th>순손익</th><th>순수익률</th><th>최대 낙폭</th><th>체결</th></tr></thead>
+            <tbody id="shadow-accounts"></tbody>
+          </table>
+          <div id="shadow-info">
+            <strong id="shadow-name"></strong>
+            <span id="shadow-description"></span>
+            <dl id="shadow-stats"></dl>
+          </div>
+          <details>
+            <summary>평가 방법</summary>
+            <p>각 계좌는 매일 같은 원금으로 시작하고 손익을 누적합니다. 체결은 매수와 매도를 합친 건수입니다. 자산 추이는 같은 눈금으로 비교하며 시세 단절 구간은 선으로 잇지 않습니다.</p>
+            <p>판단 시간은 로컬에서 측정한 처리 시간입니다. 모의 응답으로는 외부 모델의 실제 지연과 투자 성과를 알 수 없습니다.</p>
+          </details>
+        </section>
+        <section aria-labelledby="shadow-funnel-title">
+          <div class="bar"><h2 id="shadow-funnel-title">매수 판단 과정</h2><strong id="shadow-selected"></strong></div>
+          <p class="shadow-note">종목과 판단 시점별로 셉니다. 각 단계는 앞 단계를 통과한 건만 포함합니다.</p>
+          <ol id="shadow-funnel"></ol>
+          <div class="bar"><h3>매수하지 않은 사유</h3><b id="shadow-declined"></b></div>
+          <ul id="shadow-reasons"></ul>
+        </section>
+      </div>
+      <section id="shadow-follow" aria-labelledby="shadow-follow-title">
+        <div class="bar">
+          <h2 id="shadow-follow-title">미매수 후보 추적</h2>
+          <span id="shadow-tally"></span>
+        </div>
+        <p class="shadow-note">주문 가능 시각 뒤 첫 유효 틱에 1주를 샀다고 가정합니다. 다음 5분봉 종가로 평가해 왕복 수수료와 매도세를 뺐습니다. 각 건은 독립적이며 계좌 손익에 더하지 않습니다.</p>
+        <div class="bar shadow-filters">
+          <div class="inline">
+            <label for="shadow-symbol">종목</label><select id="shadow-symbol"></select>
+            <label for="shadow-stage">중단 단계</label><select id="shadow-stage"></select>
+            <label for="shadow-outcome">가상 결과</label>
+            <select id="shadow-outcome">
+              <option value="">전체</option><option value="gain">이익</option><option value="loss">손실</option>
+              <option value="flat">보합</option><option value="unavailable">평가 불가</option>
+            </select>
+            <button id="shadow-reset">필터 초기화</button>
+          </div>
+          <small id="shadow-matches" role="status"></small>
+        </div>
+        <p id="shadow-empty" class="empty" hidden></p>
+        <div class="scroll" id="shadow-scroll" tabindex="0" role="region" aria-label="미매수 후보 목록">
+          <table id="shadow-trades" aria-label="미매수 후보 한 주의 가상 매수가와 종가 평가">
+            <thead><tr><th>판단 시각 (KST)</th><th>종목</th><th>중단 단계</th><th>사유</th><th>가상 매수가</th><th>다음 종가</th><th>가상 순손익</th><th>순수익률</th></tr></thead>
+            <tbody id="shadow-rows"></tbody>
+          </table>
+        </div>
+        <div id="shadow-detail" aria-live="polite" hidden></div>
+      </section>
+      <footer><span id="shadow-run-id"></span><span>합성 자료 · 계좌별 독립 평가</span></footer>
+    </div>
+  </main>
+  <main class="wrap" id="broker-view" hidden>
+    <div class="title bar">
+      <h1>주문 연동</h1>
+      <span class="broker-badge">로컬 모의 서버</span>
+      <button id="broker-send" role="switch" aria-checked="false" aria-label="모의 주문 전송" disabled>전송 꺼짐</button>
+    </div>
+    <div class="bar">
+      <p class="broker-note">이 화면의 주문과 잔고는 모의 계좌 탭과 분리됩니다. 증권사에 연결하지 않습니다.</p>
+      <button id="broker-refresh" disabled>상태 새로고침</button>
+    </div>
+    <p id="broker-status" role="status"></p>
+    <div id="broker-content" hidden>
+      <section aria-label="서버 상태">
+        <div class="bar">
+          <h2 id="broker-health"></h2>
+          <div class="inline">
+            <span>가상 시각 <b id="broker-clock"></b></span>
+            <select id="broker-seconds" aria-label="진행할 시간" disabled>
+              <option value="1">1초</option><option value="2">2초</option><option value="10">10초</option>
+            </select>
+            <button id="broker-advance" disabled>진행</button>
+          </div>
+        </div>
+        <div id="broker-recovery" class="bar broker-recovery">
+          <div>
+            <p id="broker-guide"></p>
+            <small id="broker-last"></small>
+          </div>
+          <div class="inline">
+            <button id="broker-recover" disabled>연결 복구</button>
+            <button id="broker-reconcile" disabled>계좌 대조</button>
+          </div>
+        </div>
+        <dl id="broker-balances"></dl>
+      </section>
+      <div class="broker-grid">
+        <section id="broker-ticket">
+          <h2>모의 주문</h2>
+          <label>종목<select id="broker-symbol" disabled>
+            <option value="005930">삼성전자 · 005930</option>
+            <option value="000660">SK하이닉스 · 000660</option>
+          </select></label>
+          <small id="broker-quote"></small>
+          <div class="broker-pair">
+            <label>수량 (주)<input id="broker-qty" type="number" inputmode="numeric" min="1" max="10" step="1" value="3" required disabled></label>
+            <label>지정가 (원)<input id="broker-price" type="number" inputmode="numeric" min="1" max="1000000" step="1" value="90000" required disabled></label>
+          </div>
+          <label>접수 응답<select id="broker-ack" disabled>
+            <option value="normal">정상 접수</option><option value="lost_absent">응답 유실 · 미접수</option>
+            <option value="lost_open">응답 유실 · 접수</option><option value="lost_partial">응답 유실 · 부분 체결</option>
+          </select></label>
+          <div class="bar broker-estimate"><span>주문 금액</span><b id="broker-amount">—</b></div>
+          <div class="broker-pair">
+            <button id="broker-buy" disabled>매수</button>
+            <button id="broker-sell" disabled>매도</button>
+          </div>
+          <p class="broker-note" id="broker-hint"></p>
+        </section>
+        <section id="broker-orders">
+          <div class="bar">
+            <h2>주문 처리</h2>
+            <button id="broker-duplicate" disabled>최근 체결 다시 수신</button>
+          </div>
+          <p class="broker-note">접수는 1초, 정정·취소는 2초 후에 확인합니다. 전송을 꺼도 체결 통지는 받을 수 있습니다.</p>
+          <div id="broker-list"></div>
+        </section>
+      </div>
+      <section>
+        <div class="bar"><h2>시세 구독</h2><small>보유 · 미체결 · 미확인 · 위험 감시 종목을 먼저 구독합니다.</small></div>
+        <div id="broker-watch" class="bar">
+          <fieldset>
+            <legend>삼성전자</legend>
+            <label><input type="checkbox" id="broker-watch-005930" disabled>관심</label>
+            <label><input type="checkbox" id="broker-risk-005930" disabled>위험 감시</label>
+          </fieldset>
+          <fieldset>
+            <legend>SK하이닉스</legend>
+            <label><input type="checkbox" id="broker-watch-000660" disabled>관심</label>
+            <label><input type="checkbox" id="broker-risk-000660" disabled>위험 감시</label>
+          </fieldset>
+          <div class="inline">
+            <label for="broker-capacity">구독 한도</label>
+            <select id="broker-capacity" disabled>
+              <option value="2">2종목</option><option value="1">1종목</option><option value="0">0종목</option>
+            </select>
+            <button id="broker-apply" disabled>구독 적용</button>
+          </div>
+        </div>
+        <p class="broker-note" id="broker-subscriptions"></p>
+      </section>
+      <section class="bar" aria-label="장애 재현">
+        <div><h2>장애 재현</h2><p class="broker-note">복구 후 계좌를 대조하고 전송을 직접 켜세요.</p></div>
+        <div class="inline">
+          <select id="broker-fault" aria-label="장애 유형" disabled></select>
+          <button id="broker-inject" disabled>장애 발생</button>
+        </div>
+      </section>
+      <section>
+        <div class="bar"><h2>주문 이력</h2><small id="broker-log-count"></small></div>
+        <div id="broker-log"></div>
+      </section>
+      <footer><span>모의 수수료 0.1% · 매도세 0.2%</span><span>가상 시계 · 로컬 모의 주문 전용</span></footer>
+    </div>
+  </main>
+
+  <main class="wrap" id="feed-view" hidden>
+    <div class="bar title">
+      <h1>시세 수집</h1>
+      <span class="feed-badge">KRX · 키움 모의 전용</span>
+      <div class="feed-lock">
+        <svg viewBox="0 0 18 18" width="17" height="17" aria-hidden="true">
+          <rect x="3" y="8" width="12" height="9" rx="2"/><path d="M5 8V5a4 4 0 0 1 8 0v3m-4 3v3"/>
+        </svg>
+        <span id="feed-order">외부 주문·정정·취소 차단</span>
+      </div>
+    </div>
+    <div class="bar feed-note">
+      <span id="feed-account">계좌 별칭 확인 중</span>
+      <button id="feed-refresh" disabled>상태 새로고침</button>
+    </div>
+
+    <section id="feed-controls" aria-label="시세 수집 설정">
+      <div class="bar feed-top">
+        <div class="feed-line">
+          <h2 id="feed-health">연결 상태 확인 중</h2>
+          <p id="feed-status" role="status"></p>
+        </div>
+        <button id="feed-stop" disabled>수집 중지</button>
+      </div>
+      <dl id="feed-live" aria-label="키움 모의 연결 상태">
+        <div><dt>모의 인증</dt><dd id="feed-auth">미확인</dd></div>
+        <div><dt>실시간 구독</dt><dd id="feed-subscription">미확인</dd></div>
+        <div><dt>마지막 체결 수신</dt><dd id="feed-last-tick">미확인</dd></div>
+        <div><dt>수신 지연</dt><dd id="feed-delay">미측정</dd></div>
+        <div><dt>마지막 저장</dt><dd id="feed-last-saved">미확인</dd></div>
+      </dl>
+      <p id="feed-pause" class="feed-warn" role="status" hidden></p>
+      <p id="feed-error" role="alert" hidden></p>
+      <div class="feed-tools">
+        <div>
+          <div class="bar">
+            <h3>모의투자 키</h3>
+            <span id="feed-key" class="feed-flag">확인 중</span>
+          </div>
+          <p class="feed-note"><a href="https://openapi.kiwoom.com/mgmt/VOpenApiRegView" target="_blank" rel="noopener noreferrer">키움 API 신청·관리 ↗</a><br>로그인 → <strong>모의투자 APP KEY 관리</strong></p>
+          <p class="feed-warn">모의투자용 키와 파일만 등록하세요. ‘계좌 APP KEY 관리’에서 받은 실전 키나 파일은 사용하지 마세요.</p>
+          <p class="feed-note" id="feed-key-info">이 PC의 키 등록 상태를 확인하고 있습니다.</p>
+          <div class="feed-key-actions">
+            <button id="feed-paste" aria-describedby="feed-key-info" disabled>키 붙여넣기</button>
+            <button id="feed-cancel-paste" hidden disabled>입력 취소</button>
+            <button id="feed-register" disabled>파일로 등록</button>
+            <button id="feed-remove" disabled>등록 삭제</button>
+          </div>
+        </div>
+        <div>
+          <div class="bar">
+            <h3>구독 종목</h3>
+            <small>6자리 코드 · 쉼표로 구분</small>
+          </div>
+          <div class="feed-pair">
+            <label>관심 종목<input id="feed-symbols" autocomplete="off" spellcheck="false" maxlength="180" value="005930, 000660" disabled></label>
+            <label>위험 감시<input id="feed-risk" autocomplete="off" spellcheck="false" maxlength="180" placeholder="선택 사항" disabled></label>
+            <label>구독 한도 (종목)<input id="feed-capacity" type="number" min="1" max="20" value="20" required disabled></label>
+            <label>입력 대기 (ms)<input id="feed-wait" type="number" min="0" max="60000" value="2000" required disabled></label>
+          </div>
+          <p id="feed-required" class="feed-note"></p>
+          <p id="feed-hint" class="feed-warn" role="status"></p>
+        </div>
+        <div>
+          <h3>수집 방식</h3>
+          <div class="feed-line">
+            <select id="feed-scenario" disabled aria-label="로컬 시나리오">
+              <option value="normal">정상 수신</option>
+              <option value="gap">단절과 복구</option>
+            </select>
+            <button id="feed-sample" disabled>로컬 시험</button>
+          </div>
+          <p class="feed-note">로컬 시험은 키 없이 합성 시세를 사용합니다.</p>
+          <div class="feed-pair">
+            <button id="feed-fetch" disabled>키움 5분봉 조회</button>
+            <button id="feed-stream" disabled>키움 실시간 구독</button>
+          </div>
+          <p class="feed-note">키움 모의 서버에는 직접 선택할 때만 연결합니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="feed-session">
+      <div class="bar">
+        <div class="feed-line"><h2>수집 기록</h2><span id="feed-source" class="feed-flag" hidden></span></div>
+        <div class="feed-line" id="feed-archive">
+          <label for="feed-history">최근 기록</label>
+          <select id="feed-history" disabled><option>기록 없음</option></select>
+          <button id="feed-replay" disabled>재생 검증</button>
+        </div>
+      </div>
+      <p id="feed-storage" class="feed-note"></p>
+      <p class="empty" id="feed-empty">로컬 시험을 실행하면 구독 현황과 5분봉 기록을 확인할 수 있습니다.</p>
+      <div id="feed-result" hidden>
+        <div class="bar feed-context"><span id="feed-summary"></span><b id="feed-verified"></b></div>
+        <div class="bar feed-record">
+          <p class="feed-note" id="feed-checkpoint"></p>
+          <label for="feed-run-id">실행 ID <input id="feed-run-id" readonly title="실행 ID를 선택해 복사하세요."></label>
+        </div>
+        <p class="feed-warn" id="feed-continuity" hidden></p>
+        <dl id="feed-metrics"></dl>
+        <div id="feed-latency" hidden>
+          <h3>종목별 수신과 봉 확정</h3>
+          <p class="feed-note" id="feed-quality-note">지연은 중앙값 / 95백분위(ms) 순입니다. 기한 초과와 미확정 비율은 관찰 구간 전체를 기준으로 합니다.</p>
+          <div class="feed-grid" tabindex="0" role="region" aria-label="종목별 수신과 봉 확정">
+            <table aria-describedby="feed-quality-note">
+              <thead><tr>
+                <th scope="col">종목 · 마지막 수신</th><th scope="col">체결 → 수신</th><th scope="col">체결 → 이용 가능</th>
+                <th scope="col">구간 끝 → 봉 확정</th><th scope="col">관찰 구간</th><th scope="col">기한 초과</th><th scope="col">미확정</th>
+              </tr></thead>
+              <tbody id="feed-quality"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="bar feed-timing">
+          <div>
+            <b id="feed-suggestion"></b>
+            <p class="feed-note" id="feed-timing-note"></p>
+          </div>
+          <button id="feed-apply" disabled>다음 수집에 적용</button>
+        </div>
+        <div class="feed-subscriptions">
+          <h3>기록의 구독 대상</h3>
+          <ul id="feed-active"></ul>
+        </div>
+        <p class="feed-note" id="feed-waiting"></p>
+        <p class="feed-warn" id="feed-missing"></p>
+        <p id="feed-tick"></p>
+        <details id="feed-gaps" hidden>
+          <summary>단절과 복구 구간</summary>
+          <ul id="feed-intervals"></ul>
+        </details>
+      </div>
+    </section>
+
+    <section id="feed-data" hidden>
+      <div class="bar">
+        <h2>5분봉과 마감 판정</h2>
+        <div class="feed-line">
+          <select id="feed-symbol" aria-label="5분봉 종목" disabled></select>
+          <select id="feed-filter" aria-label="판단 시점 필터" disabled>
+            <option value="all">전체 기록</option>
+            <option value="eligible">판단 가능</option>
+            <option value="excluded">판단 제외</option>
+          </select>
+        </div>
+      </div>
+      <div id="feed-fixed" hidden>
+        <h3>마감 당시 판정</h3>
+        <p class="feed-note" id="feed-decision-note">입력 마감 시각과 순번까지 확인한 봉입니다. 뒤늦은 체결과 정정은 당시 판정을 바꾸지 않습니다.</p>
+        <div class="feed-grid" id="feed-decision-scroll" tabindex="0" role="region" aria-label="마감 당시 판정">
+          <table aria-describedby="feed-decision-note">
+            <thead><tr>
+              <th scope="col">거래일 · 5분 구간</th><th scope="col">입력 마감</th><th scope="col">마감 순번</th>
+              <th scope="col">당시 판정</th><th scope="col">버전</th>
+              <th scope="col">시가 / 고가 / 저가 / 종가</th><th scope="col">거래량</th>
+            </tr></thead>
+            <tbody id="feed-decisions"></tbody>
+          </table>
+        </div>
+        <p class="feed-note" id="feed-no-decisions"></p>
+        <ul id="feed-interruptions" class="feed-warn"></ul>
+        <details id="feed-changes" hidden>
+          <summary>정정과 마감 후 변경 이력</summary>
+          <ul id="feed-revisions"></ul>
+        </details>
+      </div>
+      <div id="feed-plot" hidden>
+        <h3 id="feed-chart-title">기록된 5분봉</h3>
+        <div class="bar">
+          <div class="feed-line"><strong id="feed-last"></strong><small id="feed-last-at"></small></div>
+          <div class="feed-legend"><span>상승</span><span>하락</span><span>거래량</span></div>
+        </div>
+        <svg id="feed-chart" role="img" aria-label="시가, 고가, 저가, 종가와 거래량"></svg>
+        <div class="bar feed-context"><span id="feed-chart-info"></span><span>수집 기록에 남은 봉 순서 기준</span></div>
+      </div>
+      <p class="empty" id="feed-no-bars"></p>
+      <div id="feed-table" hidden>
+        <p class="feed-note" id="feed-explain"></p>
+        <div id="feed-scroll" tabindex="0" aria-label="5분봉 상세 내역">
+          <table>
+            <thead><tr>
+              <th>발생 시각</th><th>시가</th><th>고가</th><th>저가</th><th>종가</th><th>거래량</th>
+              <th>수신</th><th>이용 가능</th><th>버전</th><th>판단 시점</th>
+            </tr></thead>
+            <tbody id="feed-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <footer><span>한국 시각 · 가격 단위 원 · 거래량 단위 주</span><span>시세 조회 전용</span></footer>
   </main>
 </body>
 </html>

@@ -117,7 +117,9 @@
     const s = report;
     get('replay-market').textContent = s.market + ' · ' + s.day + ' KST';
     get('replay-config').textContent = scenario.selectedOptions[0].textContent + ' · 최대 ' + s.capacity + '종목 구독';
-    get('replay-run-id').textContent = s.version + ' · 실행 ID ' + s.run_id;
+    get('replay-run-id').textContent = s.version + ' · ' + (s.execution_id
+      ? '실행 ID ' + s.execution_id + ' · 입력 지문 ' + s.input_fingerprint.slice(0, 12)
+      : '이전 기록 ID ' + s.run_id);
     get('replay-initial').textContent = '시작 자산 ' + money(s.initial_cash) + ' · 최종 손익 ' + amount(s.final.profit);
     get('replay-costs').textContent = '판단 후 거래 가능한 가격으로 체결합니다. 모의 수수료 ' + pct(s.fee_bps)
       + '와 매도세 ' + pct(s.tax_bps) + '를 반영한 결과입니다.';
@@ -321,7 +323,7 @@
     const file = new Blob([JSON.stringify(report, null, 2)], {type:'application/json'});
     const link = document.createElement('a');
     link.href = URL.createObjectURL(file);
-    link.download = 'argos-' + report.day + '-' + report.scenario + '-' + report.run_id.slice(0, 12) + '.json';
+    link.download = 'argos-' + report.day + '-' + report.scenario + '-' + (report.execution_id || report.run_id).slice(0, 12) + '.json';
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 15000);
   });

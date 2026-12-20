@@ -8,7 +8,19 @@
   };
   const codes = Object.keys(strategies);
   const periods = {train:'훈련', validation:'검증', test:'최종 평가'};
-  const scenarios = {normal:'기본 시세', gap:'데이터 단절'};
+  const scenarios = {normal:'기본 시세', gap:'데이터 단절', delay:'시세 1초 지연'};
+  const offsets = ['wait', 'compute', 'submit'];
+  const preset = scenario => scenario === 'delay' ? [2000,1000,1000] : [0,0,0];
+  function clockText(values) {
+    if (values.length !== 3 || !values.every(n => Number.isInteger(n) && n >= 0)
+        || values.reduce((a,b) => a+b, 0) >= 300000) return '';
+    let ms = 0;
+    const times = values.map(n => {
+      ms += n;
+      return new Date(36000000 + ms).toISOString().slice(11,23).replace(/\.000$/, '');
+    });
+    return '10시 봉 기준 · 입력 마감 ' + times[0] + ' → 판단 완료 ' + times[1] + ' → 주문 가능 ' + times[2];
+  }
   const finite = Number.isFinite;
   const fixed = (n, places = 2) => finite(n) ? n.toFixed(places) : '—';
   const rate = (n, signed = false) => finite(n) ? (signed && n > 0 ? '+' : '') + fixed(n) + '%' : '—';
@@ -102,7 +114,7 @@
   }
 
   if (typeof module !== 'undefined') {
-    module.exports = {series, validReport, chartScale, rate, proposal, result};
+    module.exports = {series, validReport, chartScale, rate, proposal, result, clockText, preset};
     return;
   }
 
@@ -110,6 +122,18 @@
   const chart = ui('chart');
   const seed = ui('seed'), period = ui('period'), scenario = ui('scenario');
   const start = ui('run'), download = ui('download');
+  const history = ui('history');
+  function setTiming(values) {
+    offsets.forEach((key, i) => { ui(key).value = values[i]; });
+  }
+
+  function showHistory(ids, current) {
+    history.replaceChildren(...ids.map((id,i) =>
+      new Option((i === 0 ? '최신' : (i+1) + '번째') + ' · ' + id.slice(0,10), id)));
+    if (current && ids.includes(current)) history.value = current;
+    else history.selectedIndex = -1;
+    ui('history-box').hidden = ids.length === 0;
+  }
   const active = () => !ui('view').hidden && !document.hidden;
   const shown = (id, message) => {
     const node = ui(id);
@@ -313,6 +337,18 @@
     if (!validReport(data)) throw new Error('invalid lab result');
     report = data;
     scenario.value = report.scenario;
+    const times = report.timing ? offsets.map(key => report.timing[key+'_ms']) : preset(report.scenario);
+    setTiming(times);
+    const observations = ui('observations');
+    if (report.version === 'argos-lab.v1') {
+      observations.textContent = '4단계 저장본 · 읽기 전용입니다. 새 실험은 현재 시간 규칙으로 실행합니다.';
+    } else {
+      const counts = Object.keys(periods).map(key => {
+        const row = report.observations[key];
+        return periods[key] + ' ' + row.ready + '/' + row.total;
+      });
+      observations.replaceChildren(element('span', clockText(times)), element('strong', '유효 관찰 · ' + counts.join(' · ')));
+    }
     const chosen = +seed.value;
     seed.replaceChildren(...report.seeds.map(n => new Option(String(n), String(n))));
     if (report.seeds.includes(chosen)) seed.value = String(chosen);
@@ -329,6 +365,7 @@
 
   function controls() {
     start.disabled = scenario.disabled = busy || running || exporting;
+    for (const key of [...offsets, 'history']) ui(key).disabled = start.disabled;
     download.disabled = !report || busy || running || exporting;
     ui('refresh').disabled = busy || exporting;
   }
@@ -338,10 +375,16 @@
     if (active() && running) timer = setTimeout(() => requestLab(false), 600);
   }
 
-  async function requestLab(submit) {
+  async function requestLab(submit, runId = '') {
     if (busy || exporting) return;
     if (token === 'offline' || location.protocol === 'file:') {
       shown('error', '강화학습 실험을 열려면 Argos.exe를 실행하세요.');
+      return;
+    }
+    const values = offsets.map(key => ui(key).valueAsNumber);
+    if (submit && !clockText(values)) {
+      ui('clock').open = true;
+      shown('error', '각 시간은 0 이상의 정수로 입력하세요. 합계는 300,000ms 미만이어야 합니다.');
       return;
     }
     clearTimeout(timer);
@@ -356,9 +399,10 @@
       if (submit) {
         options.method = 'POST';
         options.headers['Content-Type'] = 'application/json';
-        options.body = JSON.stringify({scenario:scenario.value});
+        const timing = Object.fromEntries(offsets.map((key, i) => [key+'_ms', values[i]]));
+        options.body = JSON.stringify({scenario:scenario.value, timing});
       }
-      const response = await fetch('/lab', options);
+      const response = await fetch(runId ? '/lab?run_id=' + encodeURIComponent(runId) : '/lab', options);
       if (submit && response.status === 409) {
         running = true;
         shown('status', '진행 중인 실험을 확인합니다.');
@@ -370,6 +414,7 @@
       launch = auto && body.status === 'idle' && !submit;
       auto = false;
       ui('working').hidden = !running;
+      if (!running) showHistory(body.recent || [], body.report?.run_id);
       if (body.status === 'done') {
         render(body.report);
         shown('status', '');
@@ -387,7 +432,8 @@
       report = runs = null;
       ui('result').hidden = ui('working').hidden = true;
       shown('status', '');
-      shown('error', '실험 상태와 결과를 확인할 수 없습니다. 새 실험을 요청하기 전에 상태를 다시 확인하세요.');
+      shown('error', runId ? '저장된 실험을 확인할 수 없습니다. 원본을 보존하고 다른 기록을 선택하세요.'
+        : '실험 상태와 결과를 확인할 수 없습니다. 새 실험을 요청하기 전에 상태를 다시 확인하세요.');
       ui('refresh').hidden = false;
     } finally {
       busy = false;
@@ -426,13 +472,20 @@
 
   seed.addEventListener('change', showPeriod);
   period.addEventListener('change', showPeriod);
-  scenario.addEventListener('change', () => shown('status', report && report.scenario !== scenario.value
-    ? '아래는 이전 실험 결과입니다. 새 실험을 실행하면 변경한 입력이 적용됩니다.' : ''));
+  const changed = () => shown('status', report
+    ? '아래는 이전 실험 결과입니다. 새 실험을 실행하면 변경한 입력이 적용됩니다.' : '');
+  scenario.addEventListener('change', () => {
+    setTiming(preset(scenario.value));
+    ui('clock').open = scenario.value === 'delay';
+    changed();
+  });
+  for (const key of offsets) ui(key).addEventListener('input', changed);
+  history.addEventListener('change', () => requestLab(false, history.value));
   start.addEventListener('click', () => requestLab(true));
   ui('refresh').addEventListener('click', () => requestLab(false));
   download.addEventListener('click', save);
   function resume() {
-    if (active()) requestLab(false);
+    if (active() && (!report || running)) requestLab(false);
     else clearTimeout(timer);
   }
   for (const tab of screens) tab.addEventListener('click', resume);

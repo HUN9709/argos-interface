@@ -1,0 +1,93 @@
+.broker-badge{padding:4px 9px;border-radius:6px;color:#2151b8;background:#e3ecff;font-size:12px;font-weight:600;margin-right:auto}
+#broker-send{display:flex;align-items:center;gap:9px;background:none;border:0;padding:4px 0;color:var(--muted);font-size:13px}
+#broker-send::before{content:"";width:42px;height:24px;border-radius:24px;background:radial-gradient(circle at 12px 12px,#fff 8px,transparent 9px),#8294a9}
+#broker-send[aria-checked=true]{color:var(--mint)}
+#broker-send[aria-checked=true]::before{background:radial-gradient(circle at 30px 12px,#fff 8px,transparent 9px),#09826c}
+#broker-send:disabled::before{opacity:.55}
+.broker-note,#broker-status{color:var(--muted);font-size:13px;line-height:1.6}
+#broker-status:not(:empty){margin-top:10px;color:var(--blue)}
+#broker-status.error{color:#963717}
+#broker-refresh{padding:4px 0;border:0;background:none;font-size:13px;color:var(--blue)}
+#broker-refresh:disabled{color:var(--muted)}
+#broker-content>section,.broker-grid{margin-top:17px}
+#broker-content :is(button,select,input){font-size:13px}
+#broker-content select,#broker-content input{padding:9px 10px;min-width:0;max-width:100%;font-weight:500}
+#broker-content label{display:block;color:var(--muted);font-size:13px;min-width:0}
+#broker-content label :is(input,select){display:block;width:100%;margin-top:5px;font-size:14px;color:var(--ink)}
+#broker-content input{text-align:right}
+#broker-content .inline{min-width:0}
+#broker-content .broker-note{margin-top:7px}
+#broker-health{display:flex;align-items:center;gap:9px}
+#broker-health::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px #dcf4ef}
+#broker-health.warning::before{background:#bd6610;box-shadow:0 0 0 4px #fff0d6}
+#broker-clock{font-size:16px;margin-inline:5px 7px}
+#broker-content #broker-seconds,#broker-content #broker-capacity{width:auto;flex:0 1 auto}
+.broker-recovery{margin:14px 0 18px;background:#f2f6fc;border-radius:10px;padding:12px 15px}
+.broker-recovery.warning{background:#fff6e6;color:#784311}
+#broker-guide{font-weight:600;margin-bottom:3px}
+#broker-reconcile:enabled{color:var(--blue);border-color:#9fb5e8}
+#broker-balances{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#broker-balances div+div{border-left:1px solid var(--line);padding-left:18px}
+#broker-balances dd{overflow-wrap:anywhere}
+#broker-balances small{display:block;margin-top:2px;font-weight:400}
+.broker-grid{display:grid;gap:17px;grid-template-columns:330px minmax(0,1fr)}
+.broker-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#broker-ticket>label,#broker-ticket>.broker-pair{margin-top:14px}
+#broker-quote{display:block;margin-top:5px}
+.broker-estimate{margin-top:16px;color:var(--muted);font-size:13px}
+#broker-amount{font-size:16px;color:var(--ink)}
+#broker-ticket button{font-size:14px;padding:11px}
+#broker-buy:enabled{background:var(--red);border-color:transparent;color:white}
+#broker-sell:enabled{background:var(--blue);border-color:transparent;color:white}
+#broker-ticket button:hover:enabled{filter:brightness(.94)}
+#broker-watch{margin-top:16px;gap:16px}
+#broker-watch fieldset{min-width:0;display:flex;gap:12px;border:0;padding:0;margin:0}
+#broker-watch legend{padding:0;margin-bottom:6px;font-weight:600}
+#broker-watch label{display:flex;align-items:center;gap:6px;color:var(--ink)}
+#broker-watch label input{width:16px;height:16px;margin:0;accent-color:var(--blue)}
+#broker-content #broker-subscriptions{margin-top:15px;padding-top:12px;border-top:1px solid var(--line)}
+#broker-subscriptions.warning{color:#963717}
+#broker-fault{width:auto;flex:1 1 auto}
+#broker-list,#broker-log{margin-top:14px;overflow:auto;max-height:370px;overflow-wrap:anywhere;padding:4px}
+#broker-list .empty{margin-top:0}
+#broker-list .broker-badge{margin:0}
+#broker-list .broker-references{font-size:12px;color:var(--muted);margin-top:6px}
+#broker-list article{border-top:1px solid var(--line);padding:14px 0}
+#broker-list article:last-child{padding-bottom:0}
+#broker-list small{display:block;margin-top:5px}
+#broker-list .inline{margin-top:9px}
+#broker-list label{display:flex;gap:6px;align-items:center}
+#broker-list label input{width:94px;margin:0;padding:7px}
+#broker-list .inline button{padding-inline:10px}
+#broker-log table{font-size:13px;text-align:left;white-space:normal}
+#broker-log th{position:sticky;top:0}
+#broker-log :is(th,td):nth-child(2){white-space:nowrap}
+#broker-log td:first-child{white-space:nowrap}
+#broker-log tr:hover{background:#f7f9fc}
+@media(max-width:980px){
+  .broker-grid{grid-template-columns:295px minmax(0,1fr);gap:13px}
+  #broker-balances div+div{padding-left:10px}
+  #broker-content>section,.broker-grid{margin-top:13px}
+}
+@media(max-width:755px){
+  .broker-grid{grid-template-columns:minmax(0,1fr)}
+  #broker-balances{grid-template-columns:1fr 1fr}
+  #broker-balances div:nth-child(odd){padding:0;border:0}
+  #broker-balances dd{font-size:15px}
+  #broker-log table,#broker-log tbody{display:block}
+  #broker-log thead{display:none}
+  #broker-log tr{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;border-top:1px solid var(--line);padding:11px 0}
+  #broker-log td{border:0;padding:0}
+  #broker-log td:nth-child(n+3){grid-column:1/-1}
+  #broker-log td:nth-child(n+3)::before{content:attr(data-label) " ";color:var(--muted);font-size:12px}
+}
+@media(max-width:430px){
+  #broker-view .title{gap:8px}
+  #broker-send{gap:6px;font-size:12px}
+  .broker-badge{padding-inline:5px;font-size:11px}
+  .broker-recovery{padding:12px}
+  #broker-list label{width:100%;justify-content:space-between}
+  #broker-list label input{width:45%}
+  #broker-list .inline button{flex:1}
+  #broker-list .inline+.inline{border-top:1px solid var(--line);padding-top:11px;margin-top:11px}
+}

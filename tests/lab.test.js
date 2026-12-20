@@ -1,7 +1,17 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {chartScale, proposal, rate, result, series, validReport} = require('../lab.js');
+const {chartScale, proposal, rate, result, series, validReport, clockText, preset} = require('../lab.js');
+
+test('Clock controls accumulate the three delays without changing the candle', () => {
+  assert.match(clockText(preset('delay')), /10:00:02.*10:00:03.*10:00:04/);
+  assert.match(clockText([960,40,21]), /10:00:00\.960.*10:00:01.*10:00:01\.021/);
+  assert.deepEqual(preset('normal'), [0,0,0]);
+  for (const values of [[-1,1,1], [1.5,0,0], [1,1,299998], [NaN,0,0]]) {
+    assert.equal(clockText(values), '');
+  }
+  assert.equal(validReport({...fixture(), scenario:'delay'}), true);
+});
 
 function fixture() {
   const periods = {train:['2026-12-09'], validation:['2026-12-10'], test:['2026-12-11']};

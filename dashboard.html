@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head>
+<html lang="ko" data-launcher="standalone"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
@@ -17,6 +17,8 @@ header{padding:20px 0;border-bottom:1px solid #dae1ec}#halt{color:#b43236;border
 h1{font-size:26px;margin:26px 0 18px;letter-spacing:-1px}h2{font-size:17px;margin:0 0 15px}h3{font-size:14px}
 small,.sub{font-size:13px;color:#60728b}small{display:block;margin-top:5px}.badge{font-size:12px;font-weight:650;padding:5px 9px;border-radius:6px;background:#ddf4ed;color:#08664f;display:inline-block}
 .warn{color:#8a520c;background:#fff0d5}.demo{color:#2655ad;background:#e3ecff}
+.feed-link{display:inline-block;background:#2058c5;color:white;font-weight:600;text-decoration:none;padding:10px 16px;border-radius:8px}
+.feed-link:hover{background:#164699}.feed-link:focus-visible{outline:3px solid #7baced;outline-offset:3px}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
 .split{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr);gap:18px;margin-bottom:18px}
 article{min-width:0;background:white;border:1px solid #dfe6f0;border-radius:14px;padding:20px;box-shadow:0 3px 7px #15345f05}
@@ -48,7 +50,7 @@ footer{color:#64768d;margin-top:22px;font-size:12px}#content>article+article{mar
 <div><span id="status" class="badge" aria-live="polite"></span> <button id="halt"></button></div></header>
 <div id="message" role="status"></div>
 <h1></h1><div id="content"></div>
-<footer>가상 계좌로 구성한 화면 시안입니다. 시세와 체결은 고정된 예시이며 실제 주문·키 저장·LLM 호출 기능은 없습니다.</footer>
+<footer>이 대시보드는 예시 데이터만 표시합니다. 키움 모의투자 키는 ARGOS 앱의 시세 수집 탭에서 관리합니다.</footer>
 </main>
 <script src="recipes.js"></script>
 <script src="studio.js"></script>
@@ -119,8 +121,19 @@ function chat(){
  return box('기록에 질문하기 · 예시 대화','<p>모듈별로 확인할 질문을 고르세요. 답변은 미리 작성한 예시입니다.</p>'+samples.map(([module,q,a],i)=>'<details '+(i?'':'open')+'><summary>'+module+'　·　'+q+'</summary><div class="reply">'+a+'</div></details>').join('')+'<small>조회 전용 · 계좌 인증정보 접근, 주문 실행, 한도 변경 불가</small>');
 }
 function setup(){
- return box('증권사 연결 절차 미리보기',tag('연결 안 됨','demo')+'<p>키움 REST API를 첫 후보로 가정했습니다. 이 시안에는 실제 키를 입력하지 마세요.</p><ol><li>증권사에서 모의투자를 신청하고 허용 IP와 계좌를 등록합니다.</li><li>공식 포털에서 모의 App Key와 App Secret을 발급받습니다.</li><li>구현 예정인 로컬 보안 설정 창으로 키를 가져옵니다. 비밀번호와 SMS 인증번호는 증권사에서만 입력합니다.</li><li>주문 없이 접근 토큰과 계좌, 잔고를 확인합니다. 주문은 별도로 활성화합니다.</li></ol>')+
- box('인증 상태',table(['대상','상태'],[['계좌 연결','미연결'],['실주문 권한','비활성'],['접근 토큰','미발급'],['키 저장','사용 안 함']]));
+ const link=document.documentElement.dataset.launcher==='app'
+  ? '<a class="feed-link" href="/#feed">시세 수집 열기 →</a>'
+  : '<div class="note">Windows에서 <strong>Argos.exe</strong>를 실행하고 상단의 <strong>시세 수집</strong>을 여세요.</div>';
+ return box('키움 모의투자 키 등록',tag('국내주식 시세 조회 전용','demo')+
+  '<p>이곳은 예시 대시보드입니다. 키 등록과 연결 상태 확인은 <strong>시세 수집</strong>에서 할 수 있습니다.</p>'+link)+
+ box('등록과 연결 확인','<ol>'+
+  '<li><a href="https://openapi.kiwoom.com/mgmt/VOpenApiRegView" target="_blank" rel="noopener noreferrer">키움 API 신청·관리 ↗</a>에서 <strong>로그인 → 모의투자 APP KEY 관리</strong>로 이동하세요. 비밀번호와 SMS 인증번호는 키움에서만 입력하세요.</li>'+
+  '<li><strong>모의투자용 키와 파일만 등록하세요.</strong> ‘계좌 APP KEY 관리’에서 받은 실전 키나 파일은 사용하지 마세요.</li>'+
+  '<li>Windows의 ARGOS 앱에서 <strong>시세 수집 → 키 붙여넣기</strong>를 누르세요. Windows 입력 창이 열리면 키움에서 App Key 옆의 <strong>복사</strong>를 눌러 해당 칸에 붙여넣고, App Secret도 같은 방법으로 입력하세요.</li>'+
+  '<li>입력 창이 가려졌다면 <strong>입력 창 다시 보기</strong>를 누르거나 Alt+Tab으로 <strong>ARGOS · 키움 모의투자 키 등록</strong> 창을 선택하세요.</li>'+
+  '<li>모의투자용 키 파일 두 개를 이미 받았다면 <strong>파일로 등록</strong>도 가능합니다. 새 키를 저장하면 이 PC의 기존 등록이 교체됩니다.</li>'+
+  '<li><strong>등록됨</strong>은 이 PC에 키를 저장했다는 뜻입니다. <strong>키움 5분봉 조회</strong>를 눌러 모의 서버 인증과 시세 수신을 확인하세요.</li></ol>'+
+  '<small>현재 시세 수집 탭에서는 증권사 잔고 조회와 주문을 지원하지 않습니다.</small>');
 }
 function render(){
  const listTop=$('.module-list')?.scrollTop;

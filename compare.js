@@ -103,7 +103,8 @@
     ui('reload').disabled = busy;
     for (const item of [provider, mode, scenario, ui('preview')]) item.disabled = locked;
     weight.disabled = locked || !weighted;
-    ui('apply').disabled = locked || !normal || same(draft(), session.active);
+    ui('apply').disabled = locked || !normal ||
+      (same(draft(), session.active) && session.history_status?.recalculable !== false);
     ui('rollback').disabled = locked || !session.can_rollback;
     ui('download').disabled = busy || !session || ui('result').hidden;
     ui('guidance').textContent = (weighted
@@ -128,7 +129,8 @@
     weight.value = config.weight;
     scenario.value = report.scenario;
     ui('version').textContent = '적용본 v' + version;
-    ui('active').textContent = describe(active);
+    const readOnly = session.history_status?.recalculable === false;
+    ui('active').textContent = describe(active) + (readOnly ? ' · 이전 버전 조회 전용' : '');
     ui('versions').hidden = false;
     const actions = {initial:'초기', default:'초기', apply:'적용', rollback:'복원'};
     drawRows('compare-history', history.slice().reverse().map(h =>
@@ -140,7 +142,9 @@
     ]), '');
     ui('config').textContent = (preview ? '미리 보기' : '적용본') + ' · ' + describe(config);
     ui('day').textContent = scenarios[report.scenario] + ' · ' + report.frames[0].at.slice(0, 10) + ' KST';
-    ui('run-id').textContent = '실행 ID ' + report.run_id;
+    ui('run-id').textContent = report.execution_id
+      ? '실행 ID ' + report.execution_id + ' · 입력 지문 ' + report.input_fingerprint.slice(0, 12)
+      : '이전 기록 ID ' + report.run_id;
     Object.assign(ui('result').dataset, {scenario:report.scenario, runId:report.run_id, version});
     ui('timeline').replaceChildren(...report.frames.map((frame, i) => {
       const button = element('button', stamp(frame.at));
@@ -342,7 +346,8 @@
       drawSettings();
       ui('result').hidden = false;
       show('status', preview ? '미리 보기 결과입니다. 적용본은 그대로 유지됩니다.'
-        : modifying ? '새 버전으로 재생했습니다. 기존 판단과 체결은 유지됩니다.' : '');
+        : modifying ? '새 버전으로 재생했습니다. 기존 판단과 체결은 유지됩니다.'
+        : body.history_status?.reason || '');
     } catch {
       stale = true;
       show('status', '');
@@ -364,7 +369,7 @@
     const file = new Blob([JSON.stringify(session.report, null, 2)], {type:'application/json'});
     const link = document.createElement('a');
     link.href = URL.createObjectURL(file);
-    link.download = 'argos-models-' + session.report.run_id.slice(0, 12) + '.json';
+    link.download = 'argos-models-' + (session.report.execution_id || session.report.run_id).slice(0, 12) + '.json';
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 15000);
   });

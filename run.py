@@ -8,7 +8,8 @@ import webbrowser
 def demo():
     folder = Path(__file__).resolve().parent
     assets = ["index.html", "app.css", "app.js", "replay.css", "replay.js", "compare.css", "compare.js",
-              "lab.css", "lab.js", "dashboard.html", "recipes.js", "studio.css", "studio.js"]
+              "lab.css", "lab.js", "shadow.css", "shadow.js", "broker.css", "broker.js",
+              "feed.css", "feed.js", "dashboard.html", "recipes.js", "studio.css", "studio.js"]
     for asset in assets:
         if not (folder / asset).is_file():
             raise FileNotFoundError(asset)

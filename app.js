@@ -321,6 +321,7 @@ function paint() {
     : active ? '모의 계좌의 거래는 계속 켜져 있습니다.' : '모의 계좌 거래 꺼짐';
   get('compare-activity').textContent = get('paper-activity').textContent;
   get('lab-activity').textContent = get('paper-activity').textContent;
+  get('shadow-activity').textContent = get('paper-activity').textContent;
   get('background').hidden = !state || finished;
   if (!active) get('immediate').checked = true;
   get('status').textContent = active ? '거래 켜짐' : '거래 꺼짐';
@@ -496,10 +497,26 @@ document.addEventListener('click', event => {
   }
 });
 
+async function showProfile() {
+  const profile = get('paper-profile');
+  try {
+    const response = await fetch('/scope', {headers:{'X-Argos-Session':token}, signal:AbortSignal.timeout(6000)});
+    if (!response.ok) throw new Error('profile');
+    const {owner, account, environment, temporary} = await response.json();
+    if (environment !== 'local-paper' || !owner || !account) throw new Error('profile');
+    profile.textContent = '로컬 모의 · 사용자 ' + owner + ' · 계좌 ' + account
+      + (temporary ? ' · 임시 계좌' : '');
+  } catch {
+    profile.textContent = '모의 계좌 정보를 확인할 수 없습니다.';
+  }
+  profile.hidden = false;
+}
+
 if (token === 'offline' || location.protocol === 'file:') {
   paint();
   note('화면 단독 실행 중입니다. 모의투자를 사용하려면 Argos.exe를 실행하세요.');
 } else {
+  showProfile();
   request();
   setInterval(() => request(), 4000);
 }
