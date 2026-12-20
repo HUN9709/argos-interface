@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="argos-session" content="offline">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
-  <title>ARGOS · 모의투자</title>
+  <title>ARGOS · 대시보드</title>
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="replay.css">
   <link rel="stylesheet" href="compare.css">
@@ -23,10 +23,11 @@
   <script src="feed.js" defer></script>
   <script src="operations.js" defer></script>
   <script src="memory.js" defer></script>
+  <!--ARGOS_EXTRA_HEAD-->
 </head>
 <body>
   <header>
-    <div class="wrap bar">
+    <div class="navigation">
       <strong class="brand">
         <svg viewBox="0 0 44 32" width="40" height="30" aria-hidden="true">
           <path d="M2 16Q22 -9 42 16Q22 41 2 16Z" fill="none" stroke="currentColor" stroke-width="3"/>
@@ -34,60 +35,116 @@
         </svg>ARGOS
       </strong>
       <nav class="screens" aria-label="화면 선택">
-        <button id="show-dashboard" aria-pressed="false" aria-controls="dashboard-view">대시보드</button>
-        <button id="show-paper" aria-pressed="true" aria-controls="paper-view">모의 계좌</button>
-        <button id="show-observation" aria-pressed="false" aria-controls="observation-view">매매 관찰</button>
-        <button id="show-feed" aria-pressed="false" aria-controls="feed-view">시세 수집</button>
-        <button id="show-broker" aria-pressed="false" aria-controls="broker-view">주문 연동</button>
-        <button id="show-settings" aria-pressed="false" aria-controls="settings-view">설정</button>
-        <button id="show-replay" aria-pressed="false" aria-controls="replay-view">전략 재생</button>
-        <button id="show-compare" aria-pressed="false" aria-controls="compare-view">모델 비교</button>
-        <button id="show-lab" aria-pressed="false" aria-controls="lab-view">강화학습</button>
-        <button id="show-shadow" aria-pressed="false" aria-controls="shadow-view">전략 진단</button>
-        <button id="show-memory" aria-pressed="false" aria-controls="memory-view">채팅·기억</button>
+        <div role="group" aria-label="대시보드">
+          <span class="nav-name" aria-hidden="true">대시보드</span>
+          <button id="show-dashboard" aria-pressed="true" aria-controls="dashboard-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z"/></svg>운영 현황</button>
+        </div>
+        <div role="group" aria-label="매매">
+          <span class="nav-name" aria-hidden="true">매매</span>
+          <button id="show-paper" aria-pressed="false" aria-controls="paper-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8V5H5a2 2 0 1 0 0 4h16v11H5a2 2 0 0 1-2-2V7m18 6h-5v3h5"/></svg>모의 계좌</button>
+          <button id="show-observation" aria-pressed="false" aria-controls="observation-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18M5 16v-5m5 5V8m5 8v-4m5 4V5M4 8l5-5 6 5 5-5"/></svg>매매 관찰</button>
+          <button id="show-feed" aria-pressed="false" aria-controls="feed-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l3-9 4 16 3-10 2 3h2"/></svg>시세 수집</button>
+          <button id="show-broker" aria-pressed="false" aria-controls="broker-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4"/></svg>주문 연동</button>
+        </div>
+        <div role="group" aria-label="연구">
+          <span class="nav-name" aria-hidden="true">연구</span>
+          <button id="show-newsroom" aria-pressed="false" aria-controls="newsroom-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20h12a3 3 0 0 0 3-3V4H7v13a3 3 0 0 1-6 0V8h6m4 1h6m-6 4h6m-6 4h4"/></svg>뉴스 분석</button>
+          <button id="show-replay" aria-pressed="false" aria-controls="replay-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6m1-1 5 3-5 3z"/></svg>전략 재생</button>
+          <button id="show-shadow" aria-pressed="false" aria-controls="shadow-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 16a7 7 0 1 1 2-2l5 5-2 2zM7 11l2-3 2 3 2-3"/></svg>전략 진단</button>
+        </div>
+        <div role="group" aria-label="AI 스튜디오">
+          <span class="nav-name" aria-hidden="true">AI 스튜디오</span>
+          <button id="show-studio" aria-pressed="false" aria-controls="studio-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6m-5 0v6L4 19a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1l-6-9V4M8 14h8"/></svg>학습 실험실</button>
+          <button id="show-compare" aria-pressed="false" aria-controls="compare-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM12 4v16M6 15v-3m3 3V9m6 6V8m3 7v-5"/></svg>모델 비교</button>
+          <button id="show-lab" aria-pressed="false" aria-controls="lab-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4"/></svg>강화학습</button>
+          <button id="show-memory" aria-pressed="false" aria-controls="memory-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/></svg>채팅·기억</button>
+        </div>
+        <div role="group" aria-label="시스템">
+          <span class="nav-name" aria-hidden="true">시스템</span>
+          <button id="show-system" aria-pressed="false" aria-controls="system-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v7H3zM3 14h18v7H3zM6 6.5h.1M6 17.5h.1M12 6.5h6m-6 11h6"/></svg>모듈·로그</button>
+        </div>
+        <div role="group" aria-label="설정">
+          <span class="nav-name" aria-hidden="true">설정</span>
+          <button id="show-settings" aria-pressed="false" aria-controls="settings-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4m4 0h8M4 17h8m4 0h4M8 5h4v4H8zM12 15h4v4h-4z"/></svg>연결 설정</button>
+        </div>
       </nav>
+    </div>
+    <div class="wrap bar session">
+      <strong class="brand short-brand">ARGOS</strong>
       <span id="link">로컬 연결 확인 중</span>
-      <span class="ops-badge">외부 주문 잠금</span>
+      <time id="session-time" aria-label="현재 한국 시각"></time>
+      <span class="ops-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V7a4 4 0 1 1 8 0v4m-4 4v2"/></svg>외부 주문 잠금</span>
       <a href="dashboard.html" target="_blank" rel="noopener">예시 대시보드 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M5 5h10v10"/></svg></a>
       <button data-action="exit" disabled>앱 종료</button>
     </div>
   </header>
-  <main class="wrap ops" id="dashboard-view" hidden>
+  <main class="wrap ops" id="dashboard-view">
     <div class="title bar">
-      <h1>대시보드</h1>
-      <span class="ops-sub" id="dash-account">로컬 모의</span>
-      <button id="dash-refresh" disabled>상태 새로고침</button>
+      <div>
+        <h1>대시보드</h1>
+        <p class="ops-sub" id="dash-account">로컬 모의</p>
+      </div>
+      <button id="dash-refresh" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11A8 8 0 1 0 19 16M20 5v6h-6"/></svg>새로고침</button>
     </div>
-    <div class="ops-banner">
-      <div><strong>외부 주문 잠금</strong><p id="dash-lock">주문 허가를 확인하지 못했습니다.</p></div>
-      <button class="ops-link" data-go="settings">증권사 설정 →</button>
-    </div>
-    <div class="ops-grid">
-      <section>
-        <div class="bar"><h2>가상 순자산</h2><button class="ops-link" data-go="paper">모의 계좌 →</button></div>
-        <strong class="ops-number" id="dash-equity">—</strong>
-        <p class="ops-note" id="dash-day">로컬 원장 · 증권사 잔고 미조회</p>
+    <div class="dash-head">
+      <section class="dash-account-card">
+        <div class="bar">
+          <h2>가상 순자산</h2>
+          <button class="ops-link" data-go="paper">모의 계좌 →</button>
+        </div>
+        <div class="dash-balance">
+          <div>
+            <strong class="ops-number" id="dash-equity">—</strong>
+            <p id="dash-day">로컬 원장 · 증권사 잔고 미조회</p>
+          </div>
+          <div class="bar">
+            <span id="dash-paper">거래 상태 미확인</span>
+            <button class="ops-stop" id="dash-stop" disabled>모의투자 중지</button>
+          </div>
+        </div>
         <dl class="ops-metrics" id="dash-money"></dl>
         <div class="bar ops-rule">
-          <span id="dash-paper">거래 상태 미확인</span>
-          <button class="ops-stop" id="dash-stop" disabled>모의투자 중지</button>
+          <div id="dash-chart-modes" role="group" aria-label="원장 차트 선택">
+            <button data-plot="allocation" aria-pressed="true">자산 구성</button>
+            <button data-plot="profit" aria-pressed="false">일별 손익</button>
+          </div>
+          <span id="dash-chart-range" class="ops-sub"></span>
+        </div>
+        <div id="dash-allocation">
+          <svg id="dash-ring" viewBox="0 0 136 136" role="img" aria-label="가상 자산 구성">
+            <circle cx="68" cy="68" r="58" class="track"/>
+            <g id="dash-shares" transform="rotate(-90 68 68)"></g>
+            <text x="68" y="61">보유 현금</text>
+            <text x="68" y="83" id="dash-ratio">—</text>
+          </svg>
+          <dl id="dash-legend"></dl>
+        </div>
+        <div id="dash-profit" hidden>
+          <svg id="dash-series" role="img" aria-label="모의 거래일별 순손익"></svg>
+          <p id="dash-series-note" class="ops-sub"></p>
         </div>
       </section>
-      <section>
-        <div class="bar"><h2>키움 모의 시세</h2><button class="ops-link" data-go="feed">시세 수집 →</button></div>
-        <dl class="ops-list" id="dash-feed"></dl>
-        <p class="ops-note warn" id="dash-pause" role="status"></p>
-      </section>
-      <section>
-        <div class="bar"><h2>최근 관찰 판단</h2><button class="ops-link" data-go="observation">매매 관찰 →</button></div>
-        <div id="dash-latest"></div>
-      </section>
-      <section>
-        <div class="bar"><h2>작업 상태</h2><span class="ops-sub">현재 세션</span></div>
-        <dl class="ops-list" id="dash-workers"></dl>
-        <p class="ops-note" id="dash-storage"></p>
-      </section>
+      <div class="dash-flow">
+        <section>
+          <div class="bar"><h2>키움 모의 시세</h2><button class="ops-link" data-go="feed">시세 수집 →</button></div>
+          <dl class="ops-list" id="dash-feed"></dl>
+          <p class="ops-note warn" id="dash-pause" role="status"></p>
+          <div class="bar dash-key">
+            <span id="dash-lock">주문 허가를 확인하지 못했습니다.</span>
+            <button class="ops-link" data-go="settings">설정 →</button>
+          </div>
+        </section>
+        <section>
+          <div class="bar"><h2>최근 관찰 판단</h2><button class="ops-link" data-go="observation">매매 관찰 →</button></div>
+          <div id="dash-latest"></div>
+        </section>
+      </div>
     </div>
+    <section id="dash-tools">
+      <div class="bar"><h2>작업 상태</h2><button class="ops-link" data-go="system">모듈·로그 →</button></div>
+      <dl class="ops-metrics" id="dash-workers"></dl>
+      <p class="ops-note" id="dash-storage"></p>
+    </section>
     <section class="ops-columns">
       <div>
         <div class="bar"><h2>독립 감시</h2><span id="dash-guard" class="ops-sub" role="status">확인 중</span></div>
@@ -214,7 +271,50 @@
     </section>
     <footer><span id="obs-run-id"></span><span>한국 시각 · 실계좌 미연결</span></footer>
   </main>
-  <main class="wrap" id="paper-view">
+  <main class="wrap ops" id="system-view" hidden>
+    <div class="title bar">
+      <h1>모듈·로그</h1>
+      <span class="ops-sub">현재 프로필 · 읽기 전용</span>
+      <button id="system-refresh" disabled>상태 새로고침</button>
+    </div>
+    <p class="ops-note">화면에서 확인한 마지막 응답과 모듈별 처리 기준을 표시합니다. 주문 허가는 변경하지 않습니다.</p>
+    <div id="system-modules"></div>
+    <div class="ops-grid">
+      <section>
+        <div class="bar"><h2>독립 감시 기록</h2><span id="system-guard" class="ops-sub">확인 중</span></div>
+        <ol class="ops-log" id="system-alerts"></ol>
+      </section>
+      <section>
+        <div class="bar"><h2>관찰 기록</h2><span id="system-observation" class="ops-sub">확인 중</span></div>
+        <ol class="ops-log" id="system-events"></ol>
+      </section>
+    </div>
+    <section class="ops-columns">
+      <div>
+        <div class="bar"><h2>저장과 복구</h2><button class="ops-link" data-go="dashboard">백업 이력 →</button></div>
+        <p id="system-backup" class="ops-note"></p>
+        <p class="ops-note">정상 종료 때 현재 계좌의 변경분을 백업합니다. 복구는 별도 폴더에서 무결성 검증 후 진행하세요.</p>
+      </div>
+      <div>
+        <h2>감시 기준</h2>
+        <p class="ops-note">트레이의 독립 감시기는 응답 공백이 15초에 이르면 거래를 중지합니다. 비정상 종료 후 복구는 한 번으로 제한되고 거래와 구독은 꺼진 상태로 시작합니다.</p>
+      </div>
+    </section>
+    <section class="ops-columns">
+      <div>
+        <div class="bar"><h2>모델 레시피와 적용 이력</h2><button class="ops-link" data-go="compare">모델 비교 →</button></div>
+        <p class="ops-note">모의 모델의 버전, 프롬프트, 신호 유효 시간과 선정 비율의 변경 이력을 확인합니다.</p>
+      </div>
+      <div>
+        <div class="bar"><h2>연구 모델 기록</h2><button class="ops-link" data-go="studio">학습 실험실 →</button></div>
+        <p class="ops-note">저장한 실험의 평가 결과를 비교하고 재생 검증 후 연구 모델을 복원합니다. 주문에는 적용되지 않습니다.</p>
+      </div>
+    </section>
+    <footer><span>시각은 한국 기준입니다.</span><span>실전 주문 잠금</span></footer>
+  </main>
+  <main class="wrap ops" id="newsroom-view" hidden><!--ARGOS_NEWSROOM--></main>
+  <main class="wrap ops" id="studio-view" hidden><!--ARGOS_STUDIO--></main>
+  <main class="wrap" id="paper-view" hidden>
     <div class="title bar">
       <h1>모의투자</h1>
       <button id="paper" role="switch" aria-checked="false" aria-label="모의투자" disabled><span id="status">거래 꺼짐</span></button>
@@ -1015,8 +1115,16 @@
         <p class="ops-note">실전 키 등록과 서버 전환은 지원하지 않습니다. 키움 모의 장중 수신, 판단 재생과 주문 안전 검증이 남아 있습니다.</p>
       </section>
       <section>
-        <div class="bar"><h2>AI 연결과 비용 한도</h2><button data-go="memory" class="ops-link">채팅·기억 →</button></div>
-        <p class="ops-note">대화와 연구 인계는 로컬 모의 모델을 사용합니다. 일·월 한도와 압축을 조정할 수 있습니다. 외부 모델 연결과 알림 전송은 꺼져 있습니다.</p>
+        <div class="bar"><h2>모의 대화와 비용 한도</h2><button data-go="memory" class="ops-link">채팅·기억 →</button></div>
+        <p class="ops-note">대화와 연구 인계는 로컬 모의 모델을 사용합니다. 모의 비용의 일·월 한도와 기억 압축을 조정할 수 있습니다.</p>
+      </section>
+      <section>
+        <div class="bar"><h2>뉴스 분석용 AI 연결</h2><button data-go="newsroom" class="ops-link">뉴스 분석 →</button></div>
+        <p class="ops-note">분석 모델을 선택한 뒤 Windows 등록 창에서 키를 관리합니다. 세션 한도를 확인하고 요청마다 유료 분석을 승인합니다.</p>
+      </section>
+      <section>
+        <div class="bar"><h2>운영 알림</h2><button data-go="system" class="ops-link">모듈·로그 →</button></div>
+        <p class="ops-note">트레이의 독립 감시 상태와 최근 알림을 확인합니다. 이 화면에서 외부 메시지를 보내지 않습니다.</p>
       </section>
     </div>
     <footer><span>키 등록과 삭제는 이 PC의 해당 별칭에만 적용됩니다.</span><span>Windows 자격 증명 관리자</span></footer>

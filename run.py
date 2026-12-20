@@ -10,6 +10,7 @@ def demo():
     assets = ["index.html", "app.css", "app.js", "replay.css", "replay.js", "compare.css", "compare.js",
               "lab.css", "lab.js", "shadow.css", "shadow.js", "broker.css", "broker.js",
               "feed.css", "feed.js", "operations.css", "operations.js", "memory.js",
+              "newsroom.html", "studio-panel.html", "research-panels.js", "research-panels.css",
               "dashboard.html", "recipes.js", "studio.css", "studio.js"]
     for asset in assets:
         if not (folder / asset).is_file():

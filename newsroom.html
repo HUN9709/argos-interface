@@ -1,0 +1,72 @@
+<div class="title bar">
+  <h1>뉴스 분석</h1>
+  <span class="ops-sub">기사와 공시를 검토해 다음 수집 후보를 고릅니다.</span>
+  <button id="nr-refresh">상태 새로고침</button>
+</div>
+<div class="rp-topline">
+  <span class="rp-seal">연구 전용</span>
+  <span>관심 종목에 추가해도 구독과 주문은 시작되지 않습니다.</span>
+  <strong id="nr-budget">세션 한도 확인 중</strong>
+</div>
+<p role="alert" id="nr-error" class="ops-error"></p>
+<div class="rp-split">
+  <section class="rp-card">
+    <div class="bar">
+      <h2>수집함 <span class="rp-count" id="nr-total">0</span></h2>
+      <button id="nr-clear" class="ops-link" disabled>세션 기록 지우기</button>
+    </div>
+    <div class="ops-controls">
+      <select id="nr-source" aria-label="뉴스 출처" disabled></select>
+      <button id="nr-collect" class="ops-primary" disabled>가져오기</button>
+    </div>
+    <p id="nr-source-note" class="ops-note"></p>
+    <p role="status" class="ops-note" id="nr-message"></p>
+    <div class="rp-inbox" id="nr-inbox" aria-label="수집된 제목"></div>
+  </section>
+  <section class="rp-card">
+    <div class="bar"><h2>종목 검토</h2><span id="nr-symbol" class="ops-badge">선택 대기</span></div>
+    <p id="nr-title" class="rp-headline">수집함에서 분석할 제목을 고르세요.</p>
+    <p id="nr-meta" class="ops-note"></p>
+    <div id="nr-mapping" hidden>
+      <p class="ops-note">회사와 종목이 명확히 일치할 때만 직접 지정하세요.</p>
+      <div class="ops-controls">
+        <select id="nr-stock" aria-label="직접 지정할 종목"></select>
+        <button id="nr-link" disabled>종목 연결</button>
+      </div>
+    </div>
+    <div class="rp-field">
+      <label for="nr-provider">분석 모델</label>
+      <select id="nr-provider" disabled></select>
+    </div>
+    <p id="nr-model" class="ops-note"></p>
+    <div class="ops-controls" id="nr-keybar" hidden>
+      <button id="nr-paste" disabled>Windows에 키 등록</button>
+      <button id="nr-delete" disabled>키 삭제</button>
+    </div>
+    <div class="ops-controls" id="nr-dialog" hidden>
+      <button id="nr-show_paste" disabled>입력 창 다시 보기</button>
+      <button id="nr-cancel_paste" disabled>입력 취소</button>
+    </div>
+    <div class="rp-box" id="nr-manual" hidden>
+      <label for="nr-prompt">선택한 제목의 분석 요청문</label>
+      <textarea id="nr-prompt" readonly rows="4"></textarea>
+      <button id="nr-copy" class="ops-link">요청문 복사</button>
+      <label for="nr-answer">로컬 도구의 JSON 응답</label>
+      <textarea id="nr-answer" rows="4" spellcheck="false" maxlength="3500" autocomplete="off" placeholder="주문 지시, 계좌번호, 키는 입력하지 마세요."></textarea>
+    </div>
+    <div class="rp-box" id="nr-paid" hidden>
+      <label class="rp-check"><input id="nr-confirm" type="checkbox">선택한 공개 제목과 종목 정보를 외부 모델에 전송하고 이번 유료 분석 1회를 승인합니다.</label>
+    </div>
+    <div class="ops-controls">
+      <button id="nr-analyze" class="ops-primary" disabled>선택한 제목 분석</button>
+      <span class="ops-sub" id="nr-memory"></span>
+    </div>
+    <p class="ops-note">계좌와 대화 기록은 전송하지 않습니다. 분석 결과는 종목 검토용입니다.</p>
+  </section>
+</div>
+<section>
+  <div class="bar"><h2>후보 비교</h2><span class="ops-sub">모델별 근거와 비용 · 현재 세션</span></div>
+  <div class="rp-empty" id="nr-empty">제목을 분석하면 후보 여부와 모델별 판단 근거가 표시됩니다.</div>
+  <div id="nr-results" class="rp-candidates"></div>
+  <p id="nr-feedback" class="ops-note" role="status"></p>
+</section>

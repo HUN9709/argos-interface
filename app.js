@@ -424,7 +424,18 @@ for (const [id, name] of Object.entries(names)) {
   get('demos').append(row);
 }
 const screens = document.querySelectorAll('.screens [aria-controls]');
+function showClock() {
+  const stamp = new Date();
+  get('session-time').textContent = clock.format(stamp).replace(/-/g,'.') + ' KST';
+  get('session-time').dateTime = stamp.toISOString();
+}
+showClock();
+setInterval(showClock,1000);
 for (const button of screens) {
+  const target = get(button.getAttribute('aria-controls'));
+  if (!target.querySelector('h1')) {
+    target.append(element('h1',button.textContent),element('p','이 화면은 새 버전의 Argos.exe에서 열 수 있습니다.','ops-note'));
+  }
   button.addEventListener('click', () => {
     for (const tab of screens) {
       tab.setAttribute('aria-pressed', String(tab === button));
@@ -432,6 +443,19 @@ for (const button of screens) {
       view.hidden = tab !== button;
       if (!view.hidden) document.title = 'ARGOS · ' + view.querySelector('h1').textContent;
     }
+    window.scrollTo(0,0);
+    if (matchMedia('(max-width:1090px)').matches && document.activeElement === button) {
+      target.setAttribute('tabindex','-1');
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'start'});
+    }
+  });
+  button.addEventListener('keydown',event => {
+    const index = [...screens].indexOf(button);
+    const key = {ArrowUp:index-1,ArrowDown:index+1,ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:screens.length-1};
+    if (event.altKey || event.ctrlKey || event.metaKey || !Object.hasOwn(key,event.key)) return;
+    event.preventDefault();
+    screens[(key[event.key]+screens.length)%screens.length].focus();
   });
 }
 get('qty').addEventListener('input', drawOrder);
@@ -452,7 +476,10 @@ document.addEventListener('click', event => {
   if (b.dataset.go) {
     const tab = get('show-' + b.dataset.go);
     tab.click();
-    tab.focus();
+    const view = get(tab.getAttribute('aria-controls'));
+    view.setAttribute('tabindex','-1');
+    view.focus({preventScroll:true});
+    view.scrollIntoView({block:'start'});
     return;
   }
   if (b.dataset.view) {
@@ -516,6 +543,7 @@ async function showProfile() {
   } catch {
     profile.textContent = '모의 계좌 정보를 확인할 수 없습니다.';
   }
+  get('dash-account').textContent = profile.textContent;
   profile.hidden = false;
 }
 

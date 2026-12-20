@@ -65,8 +65,33 @@
   const qty = value => integer(value) ? value.toLocaleString('ko-KR') + '주' : '—';
   const symbol = value => ({'005930':'삼성전자','000660':'SK하이닉스'}[value] || value) + (['005930','000660'].includes(value) ? ' · ' + value : '');
 
+  function allocation(s) {
+    if (!integer(s?.cash) || !integer(s.equity) || !Array.isArray(s.assets)) return null;
+    const rows = [{name:'현금',value:s.cash}];
+    for (const item of s.assets) {
+      if (!integer(item?.held) || !integer(item.price) || !text(item.name)) return null;
+      if (item.held) rows.push({name:item.name,value:item.held*item.price});
+    }
+    if (rows.reduce((n,row) => n+row.value,0) !== s.equity) return null;
+    return rows.map(row => ({...row,share:s.equity ? row.value/s.equity : null}));
+  }
+
+  const ledgerDay = value => date(value) && new Date(value).toISOString().slice(0,10) === value;
+
+  // The paper ledger already excludes deposits and withdrawals from each daily profit.
+  function series(s) {
+    if (!Array.isArray(s?.daily) || !ledgerDay(s.day) || !Number.isSafeInteger(s.day_profit)) return [];
+    const days = s.daily.slice(-13);
+    let previous = '';
+    for (const day of days) {
+      if (!ledgerDay(day?.day) || previous >= day.day || day.day >= s.day || !Number.isSafeInteger(day.profit)) return [];
+      previous = day.day;
+    }
+    return [...days,{day:s.day,profit:s.day_profit}];
+  }
+
   if (typeof module !== 'undefined') {
-    module.exports = {validState, validReport, command, bySymbol, ms, won};
+    module.exports = {validState, validReport, command, bySymbol, ms, won, allocation, series};
     return;
   }
 
@@ -81,13 +106,13 @@
     item.append(element('dt',label),element('dd',value ?? '—',style));
     return item;
   }));
-  let current = null, selected = '', pending = null, sendingCommand = false;
+  let current = null, connectedFeed = null, selected = '', pending = null, sendingCommand = false;
   let selectedRow = '', rendered = null, chartRows = [], inspect = '';
   let dataset = '', preparing = false, healthPending = false;
   const size = n => integer(n) ? (n/1048576).toLocaleString('ko-KR',{maximumFractionDigits:1}) + ' MiB' : '미측정';
 
   async function health() {
-    if (healthPending || finished || get('dashboard-view').hidden) return;
+    if (healthPending || finished || (get('dashboard-view').hidden && get('system-view').hidden)) return;
     healthPending = true;
     try {
       const response = await fetch('/operations',{headers:{'X-Argos-Session':token},
@@ -106,17 +131,19 @@
         ['보관 중',count(b.count)],['전체 용량',size(b.bytes)]]);
       dash('backup-note').textContent = b.message;
       dash('backup-note').className = ['failed','full'].includes(b.status) ? 'ops-error' : 'ops-note';
-      const messages = w.events.slice(0,5).map(x => {
-        const li = element('li','');
-        li.append(element('time',timestamp(x.at)),element('span',x.message));
-        return li;
-      });
-      dash('alerts').replaceChildren(...(messages.length ? messages : [element('li','감시 알림 없음')]));
+      displayLog(dash('alerts'),w.events.slice(0,5),'감시 알림 없음');
+      displayLog(get('system-alerts'),w.events,'감시 알림 없음');
     } catch {
       dash('guard').className = 'warn';
       dash('guard').textContent = dash('snapshot').textContent = '상태 미확인';
       for (const key of ['resources','backup-info','alerts','guard-note','backup-note']) dash(key).replaceChildren();
-    } finally { healthPending = false; }
+      get('system-alerts').replaceChildren();
+    } finally {
+      get('system-guard').textContent = dash('guard').textContent;
+      get('system-backup').textContent = dash('snapshot').textContent+' · '+dash('backup-note').textContent;
+      healthPending = false;
+      moduleStatus();
+    }
   }
 
   async function training(download) {
@@ -172,25 +199,154 @@
     }
   }
 
+  function svgMark(parent,tag,attributes,label) {
+    const mark = document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for (const [key,value] of Object.entries(attributes)) mark.setAttribute(key,value);
+    if (label) mark.textContent = label;
+    parent.append(mark);
+    return mark;
+  }
+
+  function drawBalance(s) {
+    const rows = allocation(s);
+    const segments = dash('shares');
+    const legend = dash('legend');
+    segments.replaceChildren();
+    legend.replaceChildren();
+    dash('ratio').textContent = rows?.[0]?.share == null ? '—' : percent(rows[0].share);
+    if (!rows) {
+      legend.append(element('dt','현재 자산 내역을 확인할 수 없습니다.'));
+      return;
+    }
+    let accumulated = 0;
+    for (const {name,value,share} of rows) {
+      if (share != null) {
+        svgMark(segments,'circle',{cx:68,cy:68,r:58,pathLength:1,
+          'stroke-dasharray':share+' 1','stroke-dashoffset':-accumulated});
+        accumulated += share;
+      }
+      const pair = element('div','');
+      pair.append(element('dt',name),element('dd',won(value)),
+        element('dd',share == null ? '—' : percent(share)));
+      legend.append(pair);
+    }
+    if (rows.length === 1) legend.append(element('dt',s.equity ? '보유 종목 없음' : '보유 자산 없음','ops-sub'));
+  }
+
+  let plottedState, plottedWidth;
+  function drawSeries() {
+    const svg = dash('series');
+    const s = finished ? null : state;
+    const width = svg.clientWidth;
+    // Keep keyboard focus on the selected bar across unchanged account refreshes.
+    if (s === plottedState && width === plottedWidth) return;
+    plottedState = s;
+    plottedWidth = width;
+    const days = series(s);
+    svg.replaceChildren();
+    if (!width || !days.length) {
+      dash('series-note').textContent = '현재 손익을 확인할 수 없습니다.';
+      return;
+    }
+    const highest = Math.max(1,...days.map(d => Math.abs(d.profit)));
+    const slot = (width-8)/days.length;
+    const bar = Math.min(slot*.6,46);
+    svgMark(svg,'line',{x1:0,x2:width,y1:49,y2:49});
+    days.forEach(({day,profit},i) => {
+      const h = Math.abs(profit)*43/highest;
+      const x = 4+(i+.5)*slot;
+      const column = svgMark(svg,'rect',{x:x-bar/2,y:profit > 0 ? 49-h : 49,width:bar,height:Math.max(1,h),rx:2,
+        class:profit > 0 ? 'gain' : profit < 0 ? 'loss' : '',tabindex:0,role:'img','aria-label':day+' '+won(profit)});
+      svgMark(column,'title',{},day+' · '+won(profit));
+      const show = () => { dash('series-note').textContent = day+'  ·  순손익 '+won(profit)+(day===state?.day ? '  ·  당일 평가' : '  ·  마감'); };
+      column.addEventListener('mouseenter',show);
+      column.addEventListener('focus',show);
+      if (days.length === 1 || slot > 48 || !i || i === days.length-1)
+        svgMark(svg,'text',{x:Math.min(width-22,Math.max(22,x)),y:109},day.slice(5).replace('-','.'));
+    });
+    dash('series-note').textContent = days.length<2 ? '당일 평가 '+won(days[0].profit)+' · 마감 이력 없음'
+      : '최근 '+days.length+'거래일 · 입출금 제외 · '+won(-highest)+' ~ '+won(highest);
+  }
+
+  function drawPlot(s) {
+    if (dash('allocation').hidden) {
+      drawSeries();
+      dash('chart-range').textContent = '당일 평가 포함';
+    } else {
+      drawBalance(s);
+      dash('chart-range').textContent = s ? '미체결 '+count(s.open_orders.length) : '';
+    }
+  }
+
+  function displayLog(list,items,empty) {
+    const rows = items.map(item => {
+      const li = element('li','');
+      li.append(element('time',timestamp(item.at)),element('span',item.message));
+      if (item.delivered === false) li.append(element('strong','알림 대기','warn'));
+      return li;
+    });
+    list.replaceChildren(...(rows.length ? rows : [element('li',empty)]));
+  }
+
+  function moduleStatus() {
+    if (get('system-view').hidden) return;
+    const s = finished ? null : state;
+    const feed = finished ? null : connectedFeed;
+    const observation = finished ? null : current;
+    const services = [
+      ['인터페이스','paper',s ? get('link').textContent : '연결 미확인','계좌 상태·비용과 거래 잠금을 표시합니다.'],
+      ['운영 제어','dashboard',finished ? '앱 종료' : dash('guard').textContent,
+        '독립 감시 응답과 프로세스 종료 여부를 확인합니다.'],
+      ['데이터','feed',!feed ? '연결 미확인' : feed.error ? '수집 오류' : feed.live.subscribed ? '모의 구독 중'
+        : feed.busy ? '작업 중' : '수집 대기','종목별 체결 시세와 마감 순번을 기록합니다.'],
+      ['투자 판단','observation',observation?.error ? '관찰 오류' : stages[observation?.active] || '상태 미확인',
+        '확정된 연속 5분봉을 기준으로 후보와 보류 사유를 기록합니다.'],
+      ['매매 엔진','broker',s ? get('paper-activity').textContent : '거래 상태 미확인',
+        '로컬 모의 계좌의 주문과 예약금을 대조합니다. 외부 주문은 잠겨 있습니다.'],
+      ['AI 실험','studio',!observation?.workers ? '작업 미확인' : observation.workers.research ? '연구 실행 중' : '실험 대기',
+        '학습 실험실·강화학습·전략 진단 작업을 확인합니다. 모델 선택은 거래 허가를 변경하지 않습니다.']
+    ];
+    const container = get('system-modules');
+    if (!container.children.length) {
+      for (const [name,target,,note] of services) {
+        const card = element('section','');
+        const row = element('div','','bar');
+        const go = element('button',name+' →','ops-link');
+        go.dataset.go = target;
+        row.append(element('h2',name),go);
+        card.append(row,element('strong',''),element('p',note,'ops-note'));
+        container.append(card);
+      }
+    }
+    services.forEach(([,target,status],i) => {
+      const card = container.children[i];
+      card.querySelector('button').textContent = get('show-' + target).textContent+' →';
+      card.querySelector('strong').textContent = status;
+    });
+  }
+
   function paper() {
     const s = finished ? null : state;
     dash('equity').textContent = won(s?.equity);
     dash('day').textContent = (s ? '모의일 ' + s.day + ' · ' : '') + '로컬 원장 · 증권사 잔고 미조회';
     fields(dash('money'),[
       ['당일 순손익',won(s?.day_profit),s?.day_profit > 0 ? 'positive' : s?.day_profit < 0 ? 'negative' : ''],
-      ['당일 수수료·세금',won(s && s.daily_fees + s.daily_taxes)],
+      ['당일 수수료·세금',won(integer(s?.daily_fees) && integer(s.daily_taxes) ? s.daily_fees + s.daily_taxes : null)],
       ['주문 가능',won(s?.available)],['예약금',won(s?.reserved)]
     ]);
     dash('paper').textContent = s?.reason || get('paper-activity').textContent;
     dash('stop').disabled = !s?.paper_enabled || sending;
+    if (!get('dashboard-view').hidden) drawPlot(s);
+    moduleStatus();
   }
 
   function market({detail:{feed,info,storage}}) {
+    connectedFeed = feed;
+    moduleStatus();
     const summary = [
       ['모의 인증',info?.auth || '미확인'],['실시간 구독',info?.subscription || '미확인'],
       ['마지막 체결 수신',info?.tick || '미확인'],['수신 지연',info?.delay || '미측정']
     ];
-    dash('account').textContent = feed ? '로컬 모의 · 계좌 ' + feed.account : '로컬 모의 · 계좌 미확인';
     fields(dash('feed'),[['모의 키',feed ? feed.registered ? '등록됨' : '미등록' : '미확인'],
       ...summary,['마지막 저장',info?.saved || '미확인']]);
     fields(get('settings-connection'),summary);
@@ -220,13 +376,11 @@
       ['처리 시간 / 지연',ms(r?.elapsed_ms) + ' / ' + ms(r?.lag_ms)],
       ['미저장',count(s?.unsaved)],['누락 구간',integer(r?.missed) ? number(r.missed) + '개' : '미확인']
     ]);
-    const events = (s?.events || []).map(event => {
-      const item = element('li','');
-      item.append(element('time',timestamp(event.at)),element('span',event.message));
-      if (event.delivered === false) item.append(element('strong','알림 대기','warn'));
-      return item;
-    });
-    dash('events').replaceChildren(...(events.length ? events : [element('li',s ? '최근 운영 기록이 없습니다.' : '기록 미확인')]));
+    const empty = s ? '최근 운영 기록이 없습니다.' : '기록 미확인';
+    displayLog(dash('events'),(s?.events || []).slice(0,5),empty);
+    displayLog(get('system-events'),s?.events || [],empty);
+    get('system-observation').textContent = s ? stages[s.active] : '상태 미확인';
+    moduleStatus();
   }
 
   function drawChart() {
@@ -413,7 +567,7 @@
     obs('health').textContent = s ? stages[s.active] : '상태 미확인';
     obs('status').textContent = s?.message || '';
     obs('lock').textContent = dash('lock').textContent = s?.lock_reason || '주문 허가를 확인하지 못했습니다.';
-    if (!get('dashboard-view').hidden) dashboard(s);
+    if (!get('dashboard-view').hidden || !get('system-view').hidden) dashboard(s);
     if (get('observation-view').hidden) return;
     const signature = JSON.stringify([r?.run_id,r?.last_seq,r?.verified,r?.complete,r?.assessment?.reason,s?.recent]);
     if (s && rendered === signature) return;
@@ -427,7 +581,7 @@
     rendered = signature;
   }
 
-  const visible = () => (!get('observation-view').hidden || !get('dashboard-view').hidden) && !document.hidden;
+  const visible = () => (!get('observation-view').hidden || !get('dashboard-view').hidden || !get('system-view').hidden) && !document.hidden;
 
   async function load(body = null, run = '', automatic = false) {
     if (finished || sendingCommand || (automatic && pending)) return;
@@ -477,7 +631,21 @@
     if (next) load(...next);
   }
 
+  for (const button of document.querySelectorAll('#dash-chart-modes button')) {
+    button.addEventListener('click',() => {
+      for (const option of document.querySelectorAll('#dash-chart-modes button')) {
+        option.setAttribute('aria-pressed',String(option === button));
+        dash(option.dataset.plot).hidden = option !== button;
+      }
+      drawPlot(finished ? null : state);
+    });
+  }
+  new ResizeObserver(drawSeries).observe(dash('series'));
   if (!online) {
+    paper();
+    dashboard(null);
+    dash('guard').textContent = dash('snapshot').textContent = '앱 미연결';
+    get('show-system').addEventListener('click',moduleStatus);
     for (const id of ['obs-status','settings-status','dash-pause']) get(id).textContent = 'Argos.exe를 실행하면 사용할 수 있습니다.';
     return;
   }
@@ -489,7 +657,11 @@
     get('show-observation').click();
     get('show-observation').focus();
   });
-  get('show-dashboard').addEventListener('click',() => { selected = inspect = ''; paper(); load(); health(); });
+  get('system-refresh').disabled = false;
+  get('system-refresh').addEventListener('click',() => request());
+  for (const id of ['show-dashboard','show-system','system-refresh']) {
+    get(id).addEventListener('click',() => { selected = inspect = ''; paper(); load(); health(); });
+  }
   get('show-observation').addEventListener('click',() => { selected = ''; load(); });
   dash('stop').addEventListener('click',() => { if (state?.paper_enabled) request('off'); });
   dash('refresh').addEventListener('click',() => { request(); load(); health(); });
@@ -514,5 +686,6 @@
     if (visible() && current && (current.busy || ++poll % 6 === 0)) load(null,selected,true);
   },1000);
   // Direct links from the example dashboard can open a screen, never start a command.
-  if (['#feed','#settings'].includes(location.hash)) get('show-' + location.hash.slice(1)).click();
+  const start = ['#feed','#settings'].includes(location.hash) ? location.hash.slice(1) : 'dashboard';
+  get('show-' + start).click();
 })();

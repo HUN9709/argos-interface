@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
-const {validState, validReport, command, bySymbol, ms, won} = require('../operations.js');
+const {validState, validReport, command, bySymbol, ms, won, allocation, series} = require('../operations.js');
 
 const html = readFileSync(join(__dirname,'..','index.html'),'utf8');
 const run_id = 'a'.repeat(32);
@@ -19,17 +19,50 @@ const report = {run_id,source,started,complete:true,evaluation,assessment:{reaso
 const state = {revision:3,order_enabled:false,lock_reason:'차단',message:'',error:'',events:[],
   active:'idle',busy:false,recent:[{run_id,source,started}],report};
 
-test('Every integrated navigation target resolves once and the paper tab remains the only default', () => {
+test('Six keyboard-accessible groups resolve all fourteen screens with one default dashboard', () => {
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]);
   assert.equal(new Set(ids).size,ids.length);
   const tabs = [...html.matchAll(/id="show-(\w+)" aria-pressed="(\w+)" aria-controls="([^"]+)"/g)];
-  assert.equal(tabs.length,11);
-  assert.deepEqual(tabs.filter(m => m[2] === 'true').map(m=>m[1]),['paper']);
-  for (const tab of tabs) assert.ok(ids.includes(tab[3]),tab[3]);
+  assert.equal(tabs.length,14);
+  assert.deepEqual(tabs.filter(m => m[2] === 'true').map(m=>m[1]),['dashboard']);
+  const sections = html.split('<nav class="screens"')[1].split('</nav>')[0];
+  assert.deepEqual([...sections.matchAll(/role="group" aria-label="([^"]+)"/g)].map(m=>m[1]),
+    ['대시보드','매매','연구','AI 스튜디오','시스템','설정']);
+  for (const tab of tabs) {
+    assert.ok(ids.includes(tab[3]),tab[3]);
+    assert.equal(tab[3],tab[1]+'-view');
+    assert.equal(html.includes('id="' + tab[3] + '" hidden'),tab[1] !== 'dashboard');
+  }
+  for (const key of ['NEWSROOM','STUDIO','EXTRA_HEAD'])
+    assert.equal(html.split('<!--ARGOS_' + key + '-->').length,2);
   for (const [,target] of html.matchAll(/data-go="(\w+)"/g)) assert.ok(ids.includes('show-' + target));
 });
 
-test('Only settings offers native key management and the historical connection test', () => {
+test('Asset ring uses only the paper ledger valuation and omits unheld instruments', () => {
+  const s = {cash:300, reserved:200, equity:600, assets:[
+    {name:'A',held:3,price:100},{name:'B',held:0,price:3500}]};
+  assert.deepEqual(allocation(s),[{name:'현금',value:300,share:.5},{name:'A',value:300,share:.5}]);
+  assert.equal(allocation({...s,equity:0}),null);
+  assert.equal(allocation({...s,assets:[{name:'A',held:3,price:null}]}),null);
+  assert.equal(allocation(null),null);
+  assert.deepEqual(allocation({cash:0,equity:0,assets:[]}),[{name:'현금',value:0,share:null}]);
+});
+
+test('Daily series excludes cash movement, retains losses and never fills missing dates', () => {
+  const s = {day:'2026-12-21',day_profit:20,daily:[
+    {day:'2026-12-17',profit:0,net_flow:900},{day:'2026-12-18',profit:-30}]};
+  assert.deepEqual(series(s).map(({day,profit})=>[day,profit]),
+    [['2026-12-17',0],['2026-12-18',-30],['2026-12-21',20]]);
+  assert.deepEqual(series({...s,day_profit:null}),[]);
+  assert.deepEqual(series({...s,day:'2027-02-30'}),[]);
+  assert.deepEqual(series({...s,daily:[{day:'01',profit:0}]}),[]);
+  assert.deepEqual(series({...s,daily:[...s.daily].reverse()}),[]);
+  assert.deepEqual(series({...s,day:s.daily[1].day}),[]);
+  assert.equal(series({...s,daily:[]}).length,1);
+  assert.equal(series(null).length,0);
+});
+
+test('Only settings offers native Kiwoom key management and the historical connection test', () => {
   const settings = html.split('id="settings-view"')[1].split('</main>')[0];
   const feed = html.split('id="feed-view"')[1].split('</main>')[0];
   for (const name of ['paste','cancel-paste','register','remove','key','fetch']) {
@@ -37,6 +70,7 @@ test('Only settings offers native key management and the historical connection t
     assert.ok(!feed.includes('id="feed-' + name + '"'));
   }
   assert.match(feed,/id="feed-settings" data-go="settings"/);
+  for (const target of ['memory','newsroom','system']) assert.ok(settings.includes('data-go="' + target + '"'));
   assert.doesNotMatch(settings,/<input|textarea|contenteditable|data-action/);
   assert.match(settings,/실전 계좌.*잠금/);
 });

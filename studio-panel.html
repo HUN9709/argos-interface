@@ -1,0 +1,65 @@
+<div class="title bar">
+  <h1>학습 실험실</h1>
+  <span class="ops-sub">같은 시세에서 단순 보유·고정 규칙과 강화학습 정책을 비교합니다.</span>
+  <button id="rl-refresh">상태 새로고침</button>
+</div>
+<div class="rp-topline">
+  <span class="rp-seal">연구 전용</span>
+  <span>연구 모델을 복원해도 거래 전략과 주문 권한은 바뀌지 않습니다.</span>
+  <strong id="rl-active">선택 모델 없음</strong>
+</div>
+<p id="rl-error" class="ops-error" role="alert"></p>
+<section class="rp-card">
+  <div class="bar"><h2>새 실험</h2><span class="ops-sub">시간순 분리 · 훈련 → 검증 → 최종 평가</span></div>
+  <div class="rp-params" id="rl-params">
+    <label>데이터<select id="rl-source"><option value="synthetic">합성 시세</option><option value="archive">검증된 장중 기록</option></select></label>
+    <label>훈련 반복 횟수<input type="number" id="rl-epochs" step="1" value="12" min="1" max="50"></label>
+    <label>수수료 (bp)<input type="number" id="rl-fee" value="10" step="1" min="0" max="1000"></label>
+    <label>매도세 (bp)<input type="number" id="rl-tax" value="20" step="1" min="0" max="1000"></label>
+    <label>슬리피지 (bp)<input type="number" id="rl-slip" value="5" step="1" min="0" max="1000"></label>
+  </div>
+  <div class="rp-box" id="rl-archive" hidden>
+    <label for="rl-runs">장중 관찰 실행 ID · 과거부터 순서대로 입력</label>
+    <textarea id="rl-runs" rows="3" spellcheck="false" autocomplete="off" maxlength="1200"></textarea>
+    <p class="ops-note">매매 관찰에서 재생 검증한 3거래일 이상의 실행을 줄바꿈이나 쉼표로 나눠 입력하세요. 최대 32개까지 사용할 수 있습니다.</p>
+  </div>
+  <p id="rl-note" class="ops-note">1bp는 0.01%입니다. 합성 결과는 실제 전략 승격에 사용하지 않습니다.</p>
+  <div class="bar rp-action">
+    <div class="ops-controls">
+      <button id="rl-train" class="ops-primary" disabled>학습 및 비교</button>
+      <button id="rl-stop" class="ops-stop" disabled>중지</button>
+      <progress id="rl-progress" value="0" max="100" hidden></progress>
+    </div>
+    <span id="rl-message" class="ops-sub" role="status"></span>
+  </div>
+</section>
+<section class="rp-card">
+  <div class="bar"><h2>모델 기록</h2><span id="rl-status" class="ops-sub"></span></div>
+  <div class="ops-controls">
+    <select id="rl-history" aria-label="저장한 모델과 실험" disabled></select>
+    <button id="rl-verify" disabled>재생 검증</button>
+    <button id="rl-rollback" disabled>연구 모델 복원</button>
+    <button id="rl-export" disabled>결과 저장</button>
+  </div>
+  <p class="ops-note" id="rl-version"></p>
+  <div class="rp-empty" id="rl-empty">실험을 실행하면 훈련 구간, 정책별 수익률과 위험 지표가 표시됩니다.</div>
+  <div id="rl-report" hidden>
+    <dl class="ops-metrics" id="rl-split"></dl>
+    <div class="bar rp-action">
+      <h3>비용 반영 성과</h3>
+      <div class="ops-controls">
+        <select id="rl-period" aria-label="평가 구간"><option value="test">최종 평가</option><option value="validation">검증</option></select>
+        <select id="rl-seed" aria-label="난수 시드"></select>
+      </div>
+    </div>
+    <div id="rl-chart" aria-label="전략별 수익률 및 최대 낙폭 비교"></div>
+    <p class="ops-note" id="rl-no-trades" role="status" hidden></p>
+    <div class="scroll" tabindex="0" role="region" aria-label="성과 비교표">
+      <table>
+        <thead><tr><th>전략</th><th>수익률</th><th>최대 낙폭</th><th>샤프</th><th>순손익</th><th>체결</th><th>수수료</th><th>매도세</th><th>슬리피지</th><th>회전율</th><th>미학습</th><th>판단 지연 p95</th></tr></thead>
+        <tbody id="rl-results"></tbody>
+      </table>
+    </div>
+    <p id="rl-decision" class="ops-note"></p>
+  </div>
+</section>

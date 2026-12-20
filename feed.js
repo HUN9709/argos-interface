@@ -577,13 +577,14 @@
     ui('key-info').textContent = '단독 화면에서는 키를 등록하거나 조회할 수 없습니다.';
     return;
   }
-  const tabs = ['feed','settings','dashboard','observation'];
+  const tabs = ['feed','settings','dashboard','observation','system'];
   const visible = () => tabs.some(tab => !get(tab + '-view').hidden) && !document.hidden;
   const refresh = () => { if (visible()) request(null,selected); };
   for (const tab of tabs) get('show-' + tab).addEventListener('click',refresh);
   document.addEventListener('visibilitychange',refresh);
   ui('refresh').addEventListener('click',refresh);
   get('dash-refresh').addEventListener('click',refresh);
+  get('system-refresh').addEventListener('click',refresh);
   get('settings-refresh').addEventListener('click',refresh);
   get('obs-refresh').addEventListener('click',refresh);
   ui('inspect').addEventListener('click',() => {
