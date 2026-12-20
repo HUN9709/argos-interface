@@ -10,7 +10,7 @@
     ? r.assessment.live ? '키움 모의 · 실수신 기록' : '구독 기록 · 실수신 검증 제외'
     : sources[r.source];
   const stages = {idle:'관찰 대기',watch:'수집 관찰 중',demo:'합성 관찰 중',rehearse:'로컬 대조 중',
-    inspect:'기록 평가 중',verify:'판단 재생 중'};
+    kiwoom_fixture:'키움 규격 로컬 시험 중',inspect:'기록 평가 중',verify:'판단 재생 중'};
   const scenarios = ['normal','reject','unknown','blocked'];
   const integer = n => Number.isSafeInteger(n) && n >= 0;
   const text = s => typeof s === 'string';
@@ -32,6 +32,7 @@
       && e.valid === e.rows.filter(row => row.valid).length && e.deferred === e.scheduled - e.valid
       && e.approved === e.rows.filter(row => row.approved).length && text(r.assessment?.reason)
       && (x === null || (x?.environment === 'local' && x.external_requests === 0 && x.locked === true
+        && (!Object.hasOwn(x,'transport') || x.transport === 'loopback')
         && scenarios.includes(x.scenario) && Array.isArray(x.events) && typeof x.reconciled === 'boolean'
         && [x.cash,x.reserved,x.available,x.fees,x.taxes,x.filled,x.qty].every(integer)
         && x.cash === x.reserved + x.available && x.filled <= x.qty && Array.isArray(x.fill_ids)
@@ -51,7 +52,7 @@
     if (action === 'stop') return s.busy && s.active !== 'idle' ? base : null;
     if (s.busy || s.active !== 'idle') return null;
     if ((action === 'demo' && ['normal','gap'].includes(value)) ||
-        (action === 'rehearse' && scenarios.includes(value))) return {...base,scenario:value};
+        (['rehearse','kiwoom_fixture'].includes(action) && scenarios.includes(value))) return {...base,scenario:value};
     if (action === 'inspect' && code(value)) return {...base,run_id:value};
     if (action === 'verify' && s.report?.complete && code(s.report?.run_id)) return {...base,run_id:s.report.run_id};
     return null;
@@ -82,6 +83,94 @@
   }));
   let current = null, selected = '', pending = null, sendingCommand = false;
   let selectedRow = '', rendered = null, chartRows = [], inspect = '';
+  let dataset = '', preparing = false, healthPending = false;
+  const size = n => integer(n) ? (n/1048576).toLocaleString('ko-KR',{maximumFractionDigits:1}) + ' MiB' : '미측정';
+
+  async function health() {
+    if (healthPending || finished || get('dashboard-view').hidden) return;
+    healthPending = true;
+    try {
+      const response = await fetch('/operations',{headers:{'X-Argos-Session':token},
+        signal:AbortSignal.timeout(5000),cache:'no-store'});
+      if (!response.ok) throw Error();
+      const {watch:w,backup:b} = await response.json();
+      dash('guard').textContent = !w.enabled ? '독립 감시 꺼짐' : w.healthy ? '감시 중' : '응답 확인 필요';
+      dash('guard').className = w.healthy ? 'ops-badge' : 'warn';
+      fields(dash('resources'),[['앱 CPU · 코어 1개 기준',Number.isFinite(w.cpu) ? w.cpu + '%' : '미측정'],
+        ['앱 메모리',size(w.rss)],['디스크 여유',size(w.free)],['마지막 감시 응답',ms(w.age_ms)]]);
+      dash('guard-note').textContent = w.enabled ? '자동 복구 ' + w.restarts + ' / 1회 · '
+        + (w.recorded ? '최근 알림을 이 PC에 보관합니다.' : '알림을 파일에 기록할 수 없습니다.')
+        : '기본 트레이 모드에서 독립 감시를 사용합니다.';
+      dash('snapshot').textContent = b.enabled ? '정상 종료 시 자동 저장' : '자동 저장 꺼짐';
+      fields(dash('backup-info'),[['최근 저장',b.created ? timestamp(b.created) : '기록 없음'],
+        ['보관 중',count(b.count)],['전체 용량',size(b.bytes)]]);
+      dash('backup-note').textContent = b.message;
+      dash('backup-note').className = ['failed','full'].includes(b.status) ? 'ops-error' : 'ops-note';
+      const messages = w.events.slice(0,5).map(x => {
+        const li = element('li','');
+        li.append(element('time',timestamp(x.at)),element('span',x.message));
+        return li;
+      });
+      dash('alerts').replaceChildren(...(messages.length ? messages : [element('li','감시 알림 없음')]));
+    } catch {
+      dash('guard').className = 'warn';
+      dash('guard').textContent = dash('snapshot').textContent = '상태 미확인';
+      for (const key of ['resources','backup-info','alerts','guard-note','backup-note']) dash(key).replaceChildren();
+    } finally { healthPending = false; }
+  }
+
+  async function training(download) {
+    const rid = current?.report?.run_id;
+    if (preparing || finished || !code(rid) || current.busy || !current.report.complete
+        || (download && dataset !== rid)) return;
+    const headers = {'X-Argos-Session':token,'Content-Type':'application/json'};
+    const options = () => ({headers,cache:'no-store',signal:AbortSignal.timeout(10000)});
+    const same = () => !finished && current?.report?.run_id === rid;
+    preparing = true;
+    controls();
+    try {
+      if (download) {
+        const response = await fetch('/training/download?run_id=' + rid,options());
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (!same() || data.run_id !== rid || data.external_requests !== 0) throw Error();
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+        link.download = 'argos-training-' + rid + '.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href),2000);
+        return;
+      }
+      dataset = '';
+      obs('dataset-counts').replaceChildren();
+      obs('dataset-note').textContent = '원본 시세와 판단을 별도 프로세스에서 대조하고 있습니다.';
+      let response = await fetch('/training',{...options(),method:'POST',body:JSON.stringify({run_id:rid})});
+      while (same() && response.ok) {
+        const data = await response.json();
+        if (data.run_id !== rid || data.error || !same()) throw Error();
+        if (!data.busy) {
+          const s = data.summary;
+          fields(obs('dataset-counts'),[['전체 판단',count(s.rows)],['보류',count(s.deferred)],
+            ['후보',count(s.candidates)],['연습 체결',count(s.local_fills)],['학습 가능 · 5분',count(s.trainable)]]);
+          obs('dataset-note').textContent = '이후 가격 확인  ·  ' + ['5m','15m','60m','1d']
+            .map((h,i) => ['5분','15분','60분','1거래일'][i] + ' ' + count(s.counts[h])).join('  /  ')
+            + '  ·  미확인 값과 합성 시세는 실수신 학습에서 제외됩니다.';
+          dataset = rid;
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve,500));
+        if (!same()) return;
+        response = await fetch('/training?run_id=' + rid,options());
+      }
+      throw Error();
+    } catch {
+      dataset = '';
+      if (same()) obs('dataset-note').textContent = '자료 검증이 필요합니다. 저장된 실행과 디스크 프로필을 확인하세요.';
+    } finally {
+      preparing = false;
+      controls();
+    }
+  }
 
   function paper() {
     const s = finished ? null : state;
@@ -239,7 +328,7 @@
     if (!x) return;
     obs('settled').textContent = x.reconciled ? '원장 일치' : x.local_requests ? '대조 필요' : '송신 차단';
     obs('settled').className = x.reconciled ? 'ops-badge' : 'warn';
-    obs('alias').textContent = [x.alias,x.strategy,x.symbol && symbol(x.symbol),
+    obs('alias').textContent = [x.alias,x.transport === 'loopback' && '127.0.0.1 · 외부 주문 차단',x.strategy,x.symbol && symbol(x.symbol),
       '마지막 정상 시각 ' + (x.last_ok == null ? '미확인' : '가상 ' + x.last_ok + '초')].filter(Boolean).join(' · ');
     fields(obs('balance'),[
       ['요청 수량',qty(x.qty)],['체결 / 취소',qty(x.filled) + ' / ' + qty(x.cancelled)],
@@ -247,7 +336,8 @@
       ['수수료·세금',won(x.fees+x.taxes)]
     ]);
     obs('outcome').textContent = x.reason + ' · 중복 통지 ' + count(x.duplicates)
-      + ' · 로컬 요청 ' + count(x.local_requests) + ' · 외부 요청 ' + count(x.external_requests);
+      + ' · 로컬 주문 요청 ' + count(x.local_requests) + ' · 외부 요청 ' + count(x.external_requests)
+      + (x.transport === 'loopback' ? ' · 수신 통지 ' + count(x.notifications) : '');
     drawRows('obs-events',x.events.map(event => [
       event.at,event.message,qty(event.cancelled_qty ?? event.qty),won(event.price),won(event.fee),won(event.tax),
       won(event.cash),won(event.reserved),event.order_id ?? '—',event.fill_id ?? '—'
@@ -260,6 +350,11 @@
   function report(r) {
     const run = r?.run_id || '';
     const reset = run !== obs('result').dataset.runId;
+    if (reset) {
+      dataset = '';
+      obs('dataset-counts').replaceChildren();
+      obs('dataset-note').textContent = '종료된 실행에서 후보와 보류 사유를 연결합니다. 합성 자료는 실수신 학습에서 제외됩니다.';
+    }
     obs('result').dataset.runId = run;
     obs('result').hidden = !r;
     obs('empty').hidden = !!r;
@@ -304,7 +399,9 @@
     const disabled = sendingCommand || finished || !current;
     const busy = disabled || current.busy;
     obs('refresh').disabled = dash('refresh').disabled = sendingCommand || finished;
-    for (const key of ['demo','sample','rehearse','scenario']) obs(key).disabled = busy;
+    for (const key of ['demo','sample','rehearse','kiwoom_fixture','scenario']) obs(key).disabled = busy;
+    obs('dataset').disabled = busy || preparing || !current?.report?.complete;
+    obs('download').disabled = obs('dataset').disabled || !dataset || dataset !== current?.report?.run_id;
     obs('history').disabled = busy || !current.recent.length;
     obs('verify').disabled = disabled || !command(current,'verify');
     obs('stop').disabled = disabled || !command(current,'stop');
@@ -392,13 +489,15 @@
     get('show-observation').click();
     get('show-observation').focus();
   });
-  get('show-dashboard').addEventListener('click',() => { selected = inspect = ''; paper(); load(); });
+  get('show-dashboard').addEventListener('click',() => { selected = inspect = ''; paper(); load(); health(); });
   get('show-observation').addEventListener('click',() => { selected = ''; load(); });
   dash('stop').addEventListener('click',() => { if (state?.paper_enabled) request('off'); });
-  dash('refresh').addEventListener('click',() => { request(); load(); });
+  dash('refresh').addEventListener('click',() => { request(); load(); health(); });
+  obs('dataset').addEventListener('click',() => training(false));
+  obs('download').addEventListener('click',() => training(true));
   obs('refresh').addEventListener('click',() => load(null,selected));
   obs('history').addEventListener('change',() => load(null,obs('history').value));
-  for (const [action,key] of [['demo','sample'],['rehearse','scenario'],['verify'],['stop']]) {
+  for (const [action,key] of [['demo','sample'],['rehearse','scenario'],['kiwoom_fixture','scenario'],['verify'],['stop']]) {
     obs(action).addEventListener('click',() => {
       const body = command(current,action,key && obs(key).value);
       if (body) load(body);
@@ -410,6 +509,7 @@
   new ResizeObserver(drawChart).observe(obs('chart'));
   document.addEventListener('visibilitychange',() => { if (visible()) load(null,selected); });
   let poll = 0;
+  setInterval(() => { if (visible()) health(); },5000);
   setInterval(() => {
     if (visible() && current && (current.busy || ++poll % 6 === 0)) load(null,selected,true);
   },1000);

@@ -88,6 +88,19 @@
         <p class="ops-note" id="dash-storage"></p>
       </section>
     </div>
+    <section class="ops-columns">
+      <div>
+        <div class="bar"><h2>독립 감시</h2><span id="dash-guard" class="ops-sub" role="status">확인 중</span></div>
+        <dl class="ops-list" id="dash-resources"></dl>
+        <p class="ops-note" id="dash-guard-note"></p>
+      </div>
+      <div>
+        <div class="bar"><h2>로컬 백업</h2><span id="dash-snapshot" class="ops-sub">확인 중</span></div>
+        <dl class="ops-list" id="dash-backup-info"></dl>
+        <p class="ops-note" id="dash-backup-note"></p>
+      </div>
+    </section>
+    <section><h2>감시 알림</h2><ol class="ops-log" id="dash-alerts"></ol></section>
     <section><h2>최근 운영 기록</h2><ol class="ops-log" id="dash-events"></ol></section>
     <footer><span>한국 시각 · 모의 계좌와 관찰 기록 분리</span><span>실전 주문 잠금</span></footer>
   </main>
@@ -126,7 +139,9 @@
             <option value="blocked">송신 차단</option>
           </select>
           <button id="obs-rehearse" disabled>로컬 대조 실행</button>
+          <button id="obs-kiwoom_fixture" disabled>키움 규격 시험</button>
         </div>
+        <p class="ops-note">키움 규격 시험은 이 PC의 모의 서버에서만 실행됩니다. 키와 증권사 연결은 사용하지 않습니다.</p>
       </div>
     </section>
     <section>
@@ -143,6 +158,17 @@
         <dl id="obs-metrics" class="ops-metrics"></dl>
         <p class="ops-note" id="obs-assessment"></p>
         <p class="ops-note" id="obs-reasons"></p>
+        <div class="ops-rule">
+          <div class="bar">
+            <h3>학습 자료</h3>
+            <div class="ops-controls">
+              <button id="obs-dataset" disabled>자료 검증</button>
+              <button id="obs-download" disabled>JSON 저장</button>
+            </div>
+          </div>
+          <p id="obs-dataset-note" class="ops-note" role="status">종료된 실행에서 후보와 보류 사유를 연결합니다. 합성 자료는 실수신 학습에서 제외됩니다.</p>
+          <dl class="ops-metrics" id="obs-dataset-counts"></dl>
+        </div>
         <details class="ops-rule"><summary>고정 입력과 처리 상태</summary>
           <dl class="ops-list" id="obs-origin"></dl>
         </details>

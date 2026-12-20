@@ -75,11 +75,30 @@ test('A rehearsal takes a fresh local scenario and never resubmits a stored deci
     assert.equal(command(state,action,row.decision_id),null);
 });
 
+test('Kiwoom fixture can only use a fresh local case and never select a destination', () => {
+  assert.deepEqual(command(state,'kiwoom_fixture','normal'), {action:'kiwoom_fixture',scenario:'normal',revision:3});
+  for (const unsafe of [run_id, 'live', 'http://localhost', {scenario:'normal',run_id}])
+    assert.equal(command(state,'kiwoom_fixture',unsafe),null);
+  assert.equal(command({...state,order_enabled:true},'kiwoom_fixture','normal'),null);
+  assert.equal(validState({...state,busy:true,active:'kiwoom_fixture'}),true);
+});
+
+test('Watchdog and dataset controls are visible only in their assigned panels', () => {
+  const dashboard = html.split('id="dashboard-view"')[1].split('</main>')[0];
+  const observe = html.split('id="observation-view"')[1].split('</main>')[0];
+  for (const el of ['dash-guard','dash-snapshot','dash-resources','dash-alerts']) {
+    assert.ok(dashboard.includes('id="' + el + '"'));
+    assert.ok(!observe.includes('id="' + el + '"'));
+  }
+  for (const el of ['obs-kiwoom_fixture','obs-dataset','obs-download'])
+    assert.ok(observe.includes('id="' + el + '" disabled'));
+});
+
 test('Stop remains available when busy and no other command is admitted', () => {
-  for (const active of ['watch','demo','rehearse','inspect','verify']) {
+  for (const active of ['watch','demo','rehearse','kiwoom_fixture','inspect','verify']) {
     const busy = {...state,busy:true,active};
     assert.deepEqual(command(busy,'stop'),{action:'stop',revision:3});
-    for (const action of ['demo','rehearse','inspect','verify']) assert.equal(command(busy,action,'normal'),null);
+    for (const action of ['demo','rehearse','kiwoom_fixture','inspect','verify']) assert.equal(command(busy,action,'normal'),null);
   }
 });
 

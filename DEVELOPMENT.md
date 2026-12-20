@@ -2,6 +2,10 @@
 
 ## 경계
 
+- `GET /operations`는 감시 상태와 백업 목록 요약만 표시한다. 파일 경로, 복구, 프로세스 제어를 화면에서 받지 않는다. 응답이 실패하면 이전 상태를 지운다.
+- `POST /training`에는 완료한 실행의 `run_id`만 보낸다. 같은 ID로 상태를 조회한 후 사용자가 저장을 눌렀을 때만 `GET /training/download?run_id=...`로 가져온다. 실행을 바꾸면 이전 저장 버튼을 잠근다.
+- `POST /observation`의 `kiwoom_fixture`는 로컬 대조와 같은 시나리오 네 종류를 허용한다. 기존 판단 ID, 계좌, 키, 목적지와 수량을 받지 않는다. 연습 결과의 외부 요청 수는 0이고 전송 방식은 `loopback`이어야 한다.
+
 - `index.html`, `app.js`, `app.css`는 상위 앱의 같은 출처에서 운영 상태를 받아 표시한다. 별도 서버나 빌드 단계는 필요 없다. 상태를 가져오지 못하면 명령 버튼을 잠근다.
 - `dashboard.html`, `studio.js`, `studio.css`, `recipes.js`는 17개 세부 기능과 레시피를 설명하는 정적 예제다. 시안의 중지 버튼과 모의 설정은 통합 계좌에 명령을 보내지 않는다.
 - 모의투자 화면은 `GET /state`로 모드, 계좌, 종목별 자산과 체결을 읽는다. `POST /command`에는 `action`과 마지막 `revision` 및 아래 명령별 필드만 담는다. 서버가 발급한 `argos-session` 값을 `X-Argos-Session` 헤더에 넣는다. 계좌 키, 체결가, 실전 허가는 전송하지 않는다.
