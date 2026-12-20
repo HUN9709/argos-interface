@@ -17,7 +17,7 @@ header{padding:20px 0;border-bottom:1px solid #dae1ec}#halt{color:#b43236;border
 h1{font-size:26px;margin:26px 0 18px;letter-spacing:-1px}h2{font-size:17px;margin:0 0 15px}h3{font-size:14px}
 small,.sub{font-size:13px;color:#60728b}small{display:block;margin-top:5px}.badge{font-size:12px;font-weight:650;padding:5px 9px;border-radius:6px;background:#ddf4ed;color:#08664f;display:inline-block}
 .warn{color:#8a520c;background:#fff0d5}.demo{color:#2655ad;background:#e3ecff}
-.feed-link{display:inline-block;background:#2058c5;color:white;font-weight:600;text-decoration:none;padding:10px 16px;border-radius:8px}
+.feed-link,.settings-link{display:inline-block;background:#2058c5;color:white;font-weight:600;text-decoration:none;padding:10px 16px;border-radius:8px}
 .feed-link:hover{background:#164699}.feed-link:focus-visible{outline:3px solid #7baced;outline-offset:3px}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
 .split{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr);gap:18px;margin-bottom:18px}
@@ -122,14 +122,14 @@ function chat(){
 }
 function setup(){
  const link=document.documentElement.dataset.launcher==='app'
-  ? '<a class="feed-link" href="/#feed">시세 수집 열기 →</a>'
-  : '<div class="note">Windows에서 <strong>Argos.exe</strong>를 실행하고 상단의 <strong>시세 수집</strong>을 여세요.</div>';
+  ? '<a class="settings-link" href="/#settings">증권사 설정 열기 →</a> &nbsp; <a class="feed-link" href="/#feed">시세 수집 열기 →</a>'
+  : '<div class="note">Windows에서 <strong>Argos.exe</strong>를 실행하고 상단의 <strong>설정</strong>을 여세요.</div>';
  return box('키움 모의투자 키 등록',tag('국내주식 시세 조회 전용','demo')+
-  '<p>이곳은 예시 대시보드입니다. 키 등록과 연결 상태 확인은 <strong>시세 수집</strong>에서 할 수 있습니다.</p>'+link)+
+  '<p>이곳은 예시 대시보드입니다. 키 등록과 5분봉 조회는 <strong>설정 → 증권사 연결</strong>에서 할 수 있습니다.</p>'+link)+
  box('등록과 연결 확인','<ol>'+
   '<li><a href="https://openapi.kiwoom.com/mgmt/VOpenApiRegView" target="_blank" rel="noopener noreferrer">키움 API 신청·관리 ↗</a>에서 <strong>로그인 → 모의투자 APP KEY 관리</strong>로 이동하세요. 비밀번호와 SMS 인증번호는 키움에서만 입력하세요.</li>'+
   '<li><strong>모의투자용 키와 파일만 등록하세요.</strong> ‘계좌 APP KEY 관리’에서 받은 실전 키나 파일은 사용하지 마세요.</li>'+
-  '<li>Windows의 ARGOS 앱에서 <strong>시세 수집 → 키 붙여넣기</strong>를 누르세요. Windows 입력 창이 열리면 키움에서 App Key 옆의 <strong>복사</strong>를 눌러 해당 칸에 붙여넣고, App Secret도 같은 방법으로 입력하세요.</li>'+
+  '<li>Windows의 ARGOS 앱에서 <strong>설정 → 키 붙여넣기</strong>를 누르세요. Windows 입력 창이 열리면 키움에서 App Key 옆의 <strong>복사</strong>를 눌러 해당 칸에 붙여넣고, App Secret도 같은 방법으로 입력하세요.</li>'+
   '<li>입력 창이 가려졌다면 <strong>입력 창 다시 보기</strong>를 누르거나 Alt+Tab으로 <strong>ARGOS · 키움 모의투자 키 등록</strong> 창을 선택하세요.</li>'+
   '<li>모의투자용 키 파일 두 개를 이미 받았다면 <strong>파일로 등록</strong>도 가능합니다. 새 키를 저장하면 이 PC의 기존 등록이 교체됩니다.</li>'+
   '<li><strong>등록됨</strong>은 이 PC에 키를 저장했다는 뜻입니다. <strong>키움 5분봉 조회</strong>를 눌러 모의 서버 인증과 시세 수신을 확인하세요.</li></ol>'+

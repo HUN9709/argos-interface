@@ -27,7 +27,7 @@
 #feed-stop:enabled{color:var(--red);border-color:#e8b2bc}
 #feed-view .feed-warn,#feed-error{color:#963717}
 #feed-error{background:#fff6e6;padding:10px 13px;border-radius:9px;margin-bottom:15px}
-.feed-tools{display:grid;grid-template-columns:1fr 1.32fr 1.2fr;gap:22px}
+.feed-tools{display:grid;grid-template-columns:1.1fr 1fr;gap:22px}
 .feed-tools>div{min-width:0}
 .feed-tools>div+div{border-left:1px solid var(--line);padding-left:22px}
 .feed-tools .feed-line{margin-top:13px}
@@ -99,7 +99,7 @@
 #feed-rows time{display:block}
 #feed-rows time+small{margin:0}
 @media(max-width:1100px){
-  .feed-tools{grid-template-columns:1fr 1.2fr 1.3fr;gap:14px}
+  .feed-tools{gap:14px}
   .feed-tools>div+div{padding-left:14px}
   .feed-tools button{padding-inline:9px}
   #feed-metrics div+div{padding-left:10px}
@@ -107,9 +107,6 @@
 @media(max-width:965px){
   #feed-live{grid-template-columns:1fr 1fr 1.4fr}
   .feed-tools{grid-template-columns:1fr 1fr;gap:18px}
-  .feed-tools>div:first-child{grid-column:1/-1;border-bottom:1px solid var(--line);padding-bottom:15px}
-  .feed-tools>div:first-child .bar{justify-content:flex-start}
-  .feed-tools>div:nth-child(2){border:0;padding-left:0}
   #feed-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
   #feed-metrics div:nth-child(4){border:0;padding:0}
   #feed-view table,#feed-view tbody{display:block;white-space:normal}

@@ -238,7 +238,8 @@
     ui('dates').textContent = [scenarios[data.scenario], periods[data.period], dates+' KST', '시드 '+data.seed].join(' · ');
     ui('assumptions').textContent = '초기 자산 ' + money(data.initial_cash) + ' · 수수료 '
       + data.fee_bps/100 + '% · 매도세 ' + data.tax_bps/100 + '%';
-    ui('run-id').textContent = '실행 ID ' + data.run_id + ' · 입력 지문 ' + data.input_fingerprint.slice(0,12);
+    ui('run-id').textContent = data.version + ' · 실행 ID ' + data.run_id + ' · 입력 지문 '
+      + data.input_fingerprint.slice(0,12) + (data.model_digest ? ' · 모델 지문 ' + data.model_digest.slice(0,12) : '');
     drawAccounts();
     ui('result').dataset.runId = data.run_id;
     ui('result').hidden = false;

@@ -1,0 +1,418 @@
+'use strict';
+
+// A read-only view of the paper account and the fixed observation journal.
+// The rehearsal endpoint accepts only a scenario, never an existing decision ID.
+(() => {
+  const actions = {buy:'매수',sell:'매도',keep:'유지',defer:'보류'};
+  const intents = {KEEP:'유지',ABSTAIN:'보류',INCREASE_TO:'증액',EXIT:'청산'};
+  const sources = {normal:'합성 · 정상',gap:'합성 · 단절과 복구',stream:'구독 기록'};
+  const sourceLabel = r => r.source === 'stream'
+    ? r.assessment.live ? '키움 모의 · 실수신 기록' : '구독 기록 · 실수신 검증 제외'
+    : sources[r.source];
+  const stages = {idle:'관찰 대기',watch:'수집 관찰 중',demo:'합성 관찰 중',rehearse:'로컬 대조 중',
+    inspect:'기록 평가 중',verify:'판단 재생 중'};
+  const scenarios = ['normal','reject','unknown','blocked'];
+  const integer = n => Number.isSafeInteger(n) && n >= 0;
+  const text = s => typeof s === 'string';
+  const code = id => text(id) && /^[0-9a-f]{32}$/.test(id);
+  const date = s => text(s) && Number.isFinite(Date.parse(s));
+  const entry = r => code(r?.run_id) && Object.hasOwn(sources,r.source) && date(r.started);
+  const identified = row => code(row?.decision_id) && /^\d{6}$/.test(row.symbol) && date(row.occurred)
+    && date(row.deadline) && integer(row.cutoff_seq) && (row.price === null || integer(row.price))
+    && Object.hasOwn(actions,row.action) && Object.hasOwn(intents,row.intent) && text(row.reason)
+    && integer(row.approved) && integer(row.requested) && row.approved <= row.requested
+    && row.valid === (row.action !== 'defer') && (!row.approved || ['buy','sell'].includes(row.action));
+
+  function validReport(r) {
+    const e = r?.evaluation, x = r?.rehearsal;
+    return entry(r) && r.order_enabled === false && r.external_requests === 0 && e?.version === 'observation.v1' && e.source === r.source && e.run_id === r.run_id
+      && text(e.strategy) && e.external_requests === 0 && e.account && integer(e.account.cash)
+      && integer(e.account.available) && integer(e.account.reserved) && Array.isArray(e.unobserved)
+      && Array.isArray(e.rows) && e.scheduled === e.rows.length && e.rows.every(identified)
+      && e.valid === e.rows.filter(row => row.valid).length && e.deferred === e.scheduled - e.valid
+      && e.approved === e.rows.filter(row => row.approved).length && text(r.assessment?.reason)
+      && (x === null || (x?.environment === 'local' && x.external_requests === 0 && x.locked === true
+        && scenarios.includes(x.scenario) && Array.isArray(x.events) && typeof x.reconciled === 'boolean'
+        && [x.cash,x.reserved,x.available,x.fees,x.taxes,x.filled,x.qty].every(integer)
+        && x.cash === x.reserved + x.available && x.filled <= x.qty && Array.isArray(x.fill_ids)
+        && (!x.decision_id || e.rows.some(row => row.decision_id === x.decision_id))));
+  }
+
+  function validState(s) {
+    return s?.order_enabled === false && integer(s.revision) && Object.hasOwn(stages,s.active)
+      && typeof s.busy === 'boolean' && text(s.lock_reason) && text(s.error) && text(s.message)
+      && Array.isArray(s.recent) && s.recent.every(entry) && Array.isArray(s.events)
+      && (s.report === null || validReport(s.report));
+  }
+
+  function command(s,action,value) {
+    if (!s || s.order_enabled !== false || !integer(s.revision)) return null;
+    const base = {action, revision:s.revision};
+    if (action === 'stop') return s.busy && s.active !== 'idle' ? base : null;
+    if (s.busy || s.active !== 'idle') return null;
+    if ((action === 'demo' && ['normal','gap'].includes(value)) ||
+        (action === 'rehearse' && scenarios.includes(value))) return {...base,scenario:value};
+    if (action === 'inspect' && code(value)) return {...base,run_id:value};
+    if (action === 'verify' && s.report?.complete && code(s.report?.run_id)) return {...base,run_id:s.report.run_id};
+    return null;
+  }
+
+  const bySymbol = (rows,symbol,action = '') => rows.filter(row => row.symbol === symbol
+    && (!action || row.action === action)).sort((a,b) => Date.parse(a.occurred) - Date.parse(b.occurred));
+  const ms = value => Number.isFinite(value) ? value.toLocaleString('ko-KR') + ' ms' : '미측정';
+  const won = value => Number.isFinite(value) ? value.toLocaleString('ko-KR') + '원' : '—';
+  const qty = value => integer(value) ? value.toLocaleString('ko-KR') + '주' : '—';
+  const symbol = value => ({'005930':'삼성전자','000660':'SK하이닉스'}[value] || value) + (['005930','000660'].includes(value) ? ' · ' + value : '');
+
+  if (typeof module !== 'undefined') {
+    module.exports = {validState, validReport, command, bySymbol, ms, won};
+    return;
+  }
+
+  const obs = key => get('obs-' + key);
+  const dash = key => get('dash-' + key);
+  const timestamp = value => date(value) ? clock.format(new Date(value)) : '미확인';
+  const moment = value => date(value) ? timestamp(value).slice(11) + '.' + new Date(value).getMilliseconds().toString().padStart(3,'0') : '미확인';
+  const count = n => integer(n) ? number(n) + '건' : '미확인';
+  const online = token !== 'offline' && location.protocol !== 'file:';
+  const fields = (node,pairs) => node.replaceChildren(...pairs.map(([label,value,style]) => {
+    const item = element('div','');
+    item.append(element('dt',label),element('dd',value ?? '—',style));
+    return item;
+  }));
+  let current = null, selected = '', pending = null, sendingCommand = false;
+  let selectedRow = '', rendered = null, chartRows = [], inspect = '';
+
+  function paper() {
+    const s = finished ? null : state;
+    dash('equity').textContent = won(s?.equity);
+    dash('day').textContent = (s ? '모의일 ' + s.day + ' · ' : '') + '로컬 원장 · 증권사 잔고 미조회';
+    fields(dash('money'),[
+      ['당일 순손익',won(s?.day_profit),s?.day_profit > 0 ? 'positive' : s?.day_profit < 0 ? 'negative' : ''],
+      ['당일 수수료·세금',won(s && s.daily_fees + s.daily_taxes)],
+      ['주문 가능',won(s?.available)],['예약금',won(s?.reserved)]
+    ]);
+    dash('paper').textContent = s?.reason || get('paper-activity').textContent;
+    dash('stop').disabled = !s?.paper_enabled || sending;
+  }
+
+  function market({detail:{feed,info,storage}}) {
+    const summary = [
+      ['모의 인증',info?.auth || '미확인'],['실시간 구독',info?.subscription || '미확인'],
+      ['마지막 체결 수신',info?.tick || '미확인'],['수신 지연',info?.delay || '미측정']
+    ];
+    dash('account').textContent = feed ? '로컬 모의 · 계좌 ' + feed.account : '로컬 모의 · 계좌 미확인';
+    fields(dash('feed'),[['모의 키',feed ? feed.registered ? '등록됨' : '미등록' : '미확인'],
+      ...summary,['마지막 저장',info?.saved || '미확인']]);
+    fields(get('settings-connection'),summary);
+    dash('pause').textContent = feed ? feed.error || feed.live.paused_reason : '시세 상태를 확인할 수 없습니다.';
+    dash('storage').textContent = storage;
+  }
+
+  function dashboard(s) {
+    const r = s?.report, e = r?.evaluation;
+    const note = dash('latest');
+    note.replaceChildren();
+    if (!e?.rows.length) {
+      note.append(element('p',s ? '아직 판단이 없습니다. 매매 관찰에서 합성 시세로 시작할 수 있습니다.'
+        : '최근 판단을 확인하지 못했습니다.','empty'));
+    } else {
+      const latest = e.rows.reduce((a,b) => a.occurred >= b.occurred ? a : b);
+      note.append(element('p',sourceLabel(r) + ' · ' + timestamp(latest.occurred),'ops-note'),
+        element('h3',symbol(latest.symbol) + ' · ' + actions[latest.action] + (latest.approved ? ' ' + qty(latest.approved) : '')),
+        element('p',latest.reason,'ops-note'));
+      const metrics = element('dl','','ops-metrics');
+      fields(metrics,[['유효 판단',count(e.valid)],['보류',count(e.deferred)],['주문안',count(e.approved)]]);
+      note.append(metrics,element('p',e.strategy + ' · ' + r.assessment.reason,'ops-note'));
+    }
+    const worker = value => typeof value === 'boolean' ? value ? '실행 중' : '대기' : '미확인';
+    fields(dash('workers'),[
+      ['관찰 상태',s ? stages[s.active] : '미확인'],['판단 / 연구',worker(s?.workers?.decision) + ' / ' + worker(s?.workers?.research)],
+      ['처리 시간 / 지연',ms(r?.elapsed_ms) + ' / ' + ms(r?.lag_ms)],
+      ['미저장',count(s?.unsaved)],['누락 구간',integer(r?.missed) ? number(r.missed) + '개' : '미확인']
+    ]);
+    const events = (s?.events || []).map(event => {
+      const item = element('li','');
+      item.append(element('time',timestamp(event.at)),element('span',event.message));
+      if (event.delivered === false) item.append(element('strong','알림 대기','warn'));
+      return item;
+    });
+    dash('events').replaceChildren(...(events.length ? events : [element('li',s ? '최근 운영 기록이 없습니다.' : '기록 미확인')]));
+  }
+
+  function drawChart() {
+    const svg = obs('chart'), width = svg.clientWidth, height = svg.clientHeight;
+    svg.replaceChildren();
+    if (!width || !chartRows.length) return;
+    const bars = chartRows.slice(-Math.max(2,Math.min(60, Math.floor((width - 70) / 9))));
+    const prices = bars.filter(b => b.price !== null).map(b => b.price);
+    obs('chart-note').textContent = prices.length ? '최근 ' + bars.length + '개 구간 · 주황색은 보류, 빈 구간은 기준가 없음'
+      : '마감까지 확인된 기준가가 없습니다.';
+    if (!prices.length) return;
+    const high = Math.max(...prices), low = Math.min(...prices), range = high - low;
+    const x = i => 18 + (width - 90) * (bars.length === 1 ? .5 : i / (bars.length - 1));
+    const y = p => range ? 16 + (height - 51) * (high - p) / range : height / 2;
+    const mark = (tag,attrs,label) => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg',tag);
+      for (const [name,value] of Object.entries(attrs)) node.setAttribute(name,value);
+      if (label) node.textContent = label;
+      svg.append(node);
+    };
+    for (const p of new Set([high,Math.round(high - range / 2),low])) {
+      mark('line',{x1:0,x2:width-64,y1:y(p),y2:y(p)});
+      mark('text',{x:width-1,y:y(p)+4,'text-anchor':'end'},number(p));
+    }
+    const path = [];
+    bars.forEach((b,i) => {
+      if (b.price === null) return;
+      const linked = i > 0 && bars[i-1].price !== null && Date.parse(b.occurred)-Date.parse(bars[i-1].occurred) === 300000;
+      path.push((linked ? 'L' : 'M') + x(i) + ' ' + y(b.price));
+    });
+    mark('path',{d:path.join(' ')});
+    bars.forEach((b,i) => {
+      const chosen = b.decision_id === selectedRow;
+      if (b.price !== null) mark('circle',{cx:x(i),cy:y(b.price),r:chosen ? 5 : 4,
+        'data-action':b.action,'data-selected':chosen});
+      const stride = Math.max(1,Math.ceil(52 * (bars.length - 1) / (width - 90)));
+      if ((bars.length-1-i)%stride === 0) mark('text',{x:x(i),y:height-7,'text-anchor':'middle'},timestamp(b.occurred).slice(11,16));
+    });
+  }
+
+  function detail(row) {
+    selectedRow = row?.decision_id || '';
+    const target = obs('detail');
+    target.replaceChildren();
+    if (row) {
+      const e = current.report.evaluation;
+      const records = [['판정',actions[row.action] + ' · ' + row.reason],
+        ['후보 선정',row.candidate ? row.rank + '위' : '미선정'],
+        ['매매 의도',intents[row.intent] + (row.target_bps ? ' · ' + pct(row.target_bps) : '')],
+        ['제안 → 승인',qty(row.requested) + ' → ' + qty(row.approved)],
+        ['배분 전 가용액',won(row.cash_before)],['예상 수수료 / 세금',won(row.fee) + ' / ' + won(row.tax)],
+        ['입력 마감',moment(row.deadline) + ' · 순번 ' + row.cutoff_seq],
+        ['수신 / 이용 가능',moment(row.collected) + ' / ' + moment(row.available)],
+        ['완료 / 기한',moment(row.completed_at) + ' / ' + moment(row.expires_at)],
+        ['수신 → 판단',ms(row.latency_ms)],['판단 ID',row.decision_id]];
+      if (row.proposal_reason && row.proposal_reason !== row.reason) records.splice(3,0,['의도 근거',row.proposal_reason]);
+      if (row.bar_version) records.splice(2,0,['봉 버전 / 거래량','v' + row.bar_version + ' / ' + qty(row.volume)]);
+      const hypothetical = current.report.counterfactuals?.find(h => h.decision_id === row.decision_id);
+      if (hypothetical) records.splice(4,0,
+        ['사후 가정 · 1주 순손익',hypothetical.net == null ? '평가 불가' : won(hypothetical.net) + ' · 원장 제외'],
+        ['첫 유효 틱 → 다음 종가',won(hypothetical.entry) + ' → ' + won(hypothetical.exit)]);
+      const held = e.account.positions[row.symbol];
+      if (held) records.splice(2,0,['고정 보유량',qty(held)]);
+      fields(target,records);
+    }
+    target.scrollTop = 0;
+    for (const button of obs('rows').querySelectorAll('button')) {
+      const active = button.dataset.row === selectedRow;
+      button.closest('tr').dataset.selected = String(active);
+      button.setAttribute('aria-pressed',String(active));
+    }
+    drawChart();
+  }
+
+  function decisions() {
+    const symbolCode = obs('symbol').value;
+    chartRows = bySymbol(current.report.evaluation.rows,symbolCode);
+    const last = chartRows.at(-1);
+    obs('close').textContent = last?.price == null ? '기준가 미확인' : won(last.price);
+    const rows = bySymbol(chartRows,symbolCode,obs('filter').value).reverse();
+    obs('no-match').hidden = !!rows.length;
+    obs('scroll').hidden = !rows.length;
+    obs('rows').replaceChildren(...rows.map(d => {
+      const tr = document.createElement('tr');
+      const time = element('button',timestamp(d.occurred).slice(5,16),'ops-link');
+      time.dataset.row = d.decision_id;
+      time.addEventListener('click',() => detail(d));
+      tr.insertCell().append(time);
+      tr.append(element('td',number(d.cutoff_seq)),element('td',won(d.price)),element('td',d.candidate ? d.rank + '위' : '—'),
+        element('td',actions[d.action],d.action === 'defer' ? 'warn' : d.action),
+        element('td',qty(d.requested)),element('td',qty(d.approved)),element('td',d.reason));
+      return tr;
+    }));
+    detail(rows.find(row => row.decision_id === selectedRow) || rows[0]);
+  }
+
+  function orders(x) {
+    obs('orders').hidden = !x;
+    if (!x) return;
+    obs('settled').textContent = x.reconciled ? '원장 일치' : x.local_requests ? '대조 필요' : '송신 차단';
+    obs('settled').className = x.reconciled ? 'ops-badge' : 'warn';
+    obs('alias').textContent = [x.alias,x.strategy,x.symbol && symbol(x.symbol),
+      '마지막 정상 시각 ' + (x.last_ok == null ? '미확인' : '가상 ' + x.last_ok + '초')].filter(Boolean).join(' · ');
+    fields(obs('balance'),[
+      ['요청 수량',qty(x.qty)],['체결 / 취소',qty(x.filled) + ' / ' + qty(x.cancelled)],
+      ['현금',won(x.cash)],['주문 가능',won(x.available)],['예약금',won(x.reserved)],
+      ['수수료·세금',won(x.fees+x.taxes)]
+    ]);
+    obs('outcome').textContent = x.reason + ' · 중복 통지 ' + count(x.duplicates)
+      + ' · 로컬 요청 ' + count(x.local_requests) + ' · 외부 요청 ' + count(x.external_requests);
+    drawRows('obs-events',x.events.map(event => [
+      event.at,event.message,qty(event.cancelled_qty ?? event.qty),won(event.price),won(event.fee),won(event.tax),
+      won(event.cash),won(event.reserved),event.order_id ?? '—',event.fill_id ?? '—'
+    ]),'로컬 요청을 보내지 않았습니다.');
+    fields(obs('trace'),[['판단 ID',x.decision_id],['요청 ID',x.request_id],['주문 번호',x.order_id],
+      ['체결 번호',x.fill_ids.join(', ') || '—'],['재시작',x.restarted ? '시험함' : '미실행'],
+      ['보유 종목',Object.entries(x.positions).map(([code,n]) => code + ' ' + qty(n)).join(', ') || '없음']]);
+  }
+
+  function report(r) {
+    const run = r?.run_id || '';
+    const reset = run !== obs('result').dataset.runId;
+    obs('result').dataset.runId = run;
+    obs('result').hidden = !r;
+    obs('empty').hidden = !!r;
+    obs('source').textContent = '';
+    obs('run-id').textContent = run && '실행 ID ' + run;
+    obs('decisions').hidden = !r?.evaluation.rows.length;
+    orders(r?.rehearsal);
+    if (!r) return;
+    const e = r.evaluation, a = e.account;
+    const status = r.verified ? '재생 일치' : r.complete ? '재생 검증 전' : '저장 구간만 표시';
+    obs('source').textContent = [sourceLabel(r),timestamp(r.started) + ' 시작',e.strategy,status].join(' · ');
+    fields(obs('metrics'),[['예정',count(e.scheduled)],['유효 판단',count(e.valid)],
+      ['유효 비율',e.valid_rate == null ? '미측정' : percent(e.valid_rate)],
+      ['보류',count(e.deferred)],['승인 주문안',count(e.approved)],['외부 요청',count(e.external_requests)]]);
+    obs('assessment').textContent = r.assessment.reason + ' · 연속 확정 ' + r.assessment.pairs
+      + '쌍 · 장중 관찰 ' + (r.observation_passed ? '일치 확인' : '검증 미완료');
+    const reasons = Object.entries(e.reasons).map(([reason,n]) => reason + ' ' + count(n));
+    obs('reasons').textContent = reasons.length ? '보류 사유 · ' + reasons.join(' / ') : '';
+    fields(obs('origin'),[
+      ['규격 / 전략',e.version + ' / ' + e.strategy],
+      ['관찰 종목',e.plan.active.map(symbol).join(', ')],['미관측 종목',e.unobserved.join(', ') || '없음'],
+      ['고정 계좌',a.day + ' · v' + a.version],['현금 / 예약',won(a.cash) + ' / ' + won(a.reserved)],
+      ['종목당 상한',qty(a.cap)],['수수료 / 매도세',pct(a.fee_bps) + ' / ' + pct(a.tax_bps)],
+      ['저장 구간 / 순번',number(r.segments) + '개 / ' + number(r.last_seq)],
+      ['누락 구간',number(r.missed) + '개'],['처리 / 대기',ms(r.elapsed_ms) + ' / ' + ms(r.lag_ms)],
+      ['수신 → 판단',count(e.latency.count) + ' · 중앙값 ' + ms(e.latency.p50_ms) + ' · 95백분위 ' + ms(e.latency.p95_ms)]
+    ]);
+    if (reset) {
+      obs('filter').value = '';
+      selectedRow = r.rehearsal?.decision_id || '';
+      obs('scroll').scrollTop = 0;
+    }
+    const prior = obs('symbol').value;
+    const symbols = [...new Set(e.rows.map(row => row.symbol))];
+    obs('symbol').replaceChildren(...symbols.map(s => new Option(symbol(s),s)));
+    if (!reset && symbols.includes(prior)) obs('symbol').value = prior;
+    else if (r.rehearsal?.symbol) obs('symbol').value = r.rehearsal.symbol;
+    if (symbols.length) decisions();
+  }
+
+  function controls() {
+    const disabled = sendingCommand || finished || !current;
+    const busy = disabled || current.busy;
+    obs('refresh').disabled = dash('refresh').disabled = sendingCommand || finished;
+    for (const key of ['demo','sample','rehearse','scenario']) obs(key).disabled = busy;
+    obs('history').disabled = busy || !current.recent.length;
+    obs('verify').disabled = disabled || !command(current,'verify');
+    obs('stop').disabled = disabled || !command(current,'stop');
+  }
+
+  function draw(s) {
+    current = s;
+    const r = s?.report;
+    obs('health').textContent = s ? stages[s.active] : '상태 미확인';
+    obs('status').textContent = s?.message || '';
+    obs('lock').textContent = dash('lock').textContent = s?.lock_reason || '주문 허가를 확인하지 못했습니다.';
+    if (!get('dashboard-view').hidden) dashboard(s);
+    if (get('observation-view').hidden) return;
+    const signature = JSON.stringify([r?.run_id,r?.last_seq,r?.verified,r?.complete,r?.assessment?.reason,s?.recent]);
+    if (s && rendered === signature) return;
+    const options = (s?.recent || []).map(item => new Option(timestamp(item.started) + ' · ' + sources[item.source]
+      + (item.complete ? '' : ' · 미완료') + ' · ' + item.run_id.slice(-6),item.run_id));
+    if (!r || !s.recent.some(entry => entry.run_id === r.run_id))
+      options.unshift(new Option(r ? timestamp(r.started) + ' · 현재 관찰' : '기록 없음',r?.run_id || ''));
+    obs('history').replaceChildren(...options);
+    obs('history').value = r?.run_id || '';
+    report(r);
+    rendered = signature;
+  }
+
+  const visible = () => (!get('observation-view').hidden || !get('dashboard-view').hidden) && !document.hidden;
+
+  async function load(body = null, run = '', automatic = false) {
+    if (finished || sendingCommand || (automatic && pending)) return;
+    const requestTag = pending = {};
+    sendingCommand = !!body;
+    controls();
+    const opts = {headers:{'X-Argos-Session':token},cache:'no-store',signal:AbortSignal.timeout(12000)};
+    if (body) {
+      opts.method = 'POST';
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+    let next = null;
+    try {
+      const response = await fetch('/observation' + (code(run) ? '?run_id=' + run : ''),opts);
+      const data = await response.json();
+      if (requestTag !== pending || finished) return;
+      if (response.status === 409) {
+        inspect = '';
+        obs('error').textContent = data.error || '관찰 상태가 바뀌었습니다. 요청을 다시 보내지 않았습니다.';
+        draw(null);
+        return;
+      }
+      if (!response.ok || !validState(data) || (run && data.report?.run_id !== run)) throw Error();
+      selected = run && !data.busy ? run : '';
+      obs('error').textContent = data.error;
+      draw(data);
+      if (inspect && !data.busy) {
+        const id = inspect;
+        inspect = '';
+        if (data.report?.run_id !== id) {
+          next = data.recent.some(item => item.run_id === id) ? [null,id] : [command(data,'inspect',id)];
+        }
+      }
+    } catch {
+      if (pending !== requestTag) return;
+      selected = inspect = '';
+      draw(null);
+      obs('error').textContent = '관찰 상태를 확인할 수 없습니다. 요청을 재전송하지 않았습니다. 새로고침하세요.';
+    } finally {
+      if (pending === requestTag) {
+        pending = null;
+        sendingCommand = false;
+        controls();
+      }
+    }
+    if (next) load(...next);
+  }
+
+  if (!online) {
+    for (const id of ['obs-status','settings-status','dash-pause']) get(id).textContent = 'Argos.exe를 실행하면 사용할 수 있습니다.';
+    return;
+  }
+  document.addEventListener('argos:paper',paper);
+  document.addEventListener('argos:feed',market);
+  document.addEventListener('argos:inspect',event => {
+    if (!code(event.detail)) return;
+    inspect = event.detail;
+    get('show-observation').click();
+    get('show-observation').focus();
+  });
+  get('show-dashboard').addEventListener('click',() => { selected = inspect = ''; paper(); load(); });
+  get('show-observation').addEventListener('click',() => { selected = ''; load(); });
+  dash('stop').addEventListener('click',() => { if (state?.paper_enabled) request('off'); });
+  dash('refresh').addEventListener('click',() => { request(); load(); });
+  obs('refresh').addEventListener('click',() => load(null,selected));
+  obs('history').addEventListener('change',() => load(null,obs('history').value));
+  for (const [action,key] of [['demo','sample'],['rehearse','scenario'],['verify'],['stop']]) {
+    obs(action).addEventListener('click',() => {
+      const body = command(current,action,key && obs(key).value);
+      if (body) load(body);
+    });
+  }
+  for (const key of ['symbol','filter']) obs(key).addEventListener('change',() => {
+    if (current?.report) { selectedRow = ''; obs('scroll').scrollTop = 0; decisions(); }
+  });
+  new ResizeObserver(drawChart).observe(obs('chart'));
+  document.addEventListener('visibilitychange',() => { if (visible()) load(null,selected); });
+  let poll = 0;
+  setInterval(() => {
+    if (visible() && current && (current.busy || ++poll % 6 === 0)) load(null,selected,true);
+  },1000);
+  // Direct links from the example dashboard can open a screen, never start a command.
+  if (['#feed','#settings'].includes(location.hash)) get('show-' + location.hash.slice(1)).click();
+})();

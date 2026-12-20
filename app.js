@@ -338,6 +338,7 @@ function paint() {
   }
   drawControls();
   drawOrder();
+  document.dispatchEvent(new Event('argos:paper'));
 }
 
 async function request(action, fields = {}) {
@@ -448,6 +449,12 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('click', event => {
   const b = event.target.closest('button');
   if (!b || b.disabled) return;
+  if (b.dataset.go) {
+    const tab = get('show-' + b.dataset.go);
+    tab.click();
+    tab.focus();
+    return;
+  }
   if (b.dataset.view) {
     for (const tab of document.querySelectorAll('[data-view]')) {
       tab.setAttribute('aria-pressed', String(tab === b));

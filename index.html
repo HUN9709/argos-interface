@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="shadow.css">
   <link rel="stylesheet" href="broker.css">
   <link rel="stylesheet" href="feed.css">
+  <link rel="stylesheet" href="operations.css">
   <script src="app.js" defer></script>
   <script src="replay.js" defer></script>
   <script src="compare.js" defer></script>
@@ -20,6 +21,8 @@
   <script src="shadow.js" defer></script>
   <script src="broker.js" defer></script>
   <script src="feed.js" defer></script>
+  <script src="operations.js" defer></script>
+  <script src="memory.js" defer></script>
 </head>
 <body>
   <header>
@@ -31,19 +34,160 @@
         </svg>ARGOS
       </strong>
       <nav class="screens" aria-label="화면 선택">
+        <button id="show-dashboard" aria-pressed="false" aria-controls="dashboard-view">대시보드</button>
         <button id="show-paper" aria-pressed="true" aria-controls="paper-view">모의 계좌</button>
+        <button id="show-observation" aria-pressed="false" aria-controls="observation-view">매매 관찰</button>
+        <button id="show-feed" aria-pressed="false" aria-controls="feed-view">시세 수집</button>
+        <button id="show-broker" aria-pressed="false" aria-controls="broker-view">주문 연동</button>
+        <button id="show-settings" aria-pressed="false" aria-controls="settings-view">설정</button>
         <button id="show-replay" aria-pressed="false" aria-controls="replay-view">전략 재생</button>
         <button id="show-compare" aria-pressed="false" aria-controls="compare-view">모델 비교</button>
         <button id="show-lab" aria-pressed="false" aria-controls="lab-view">강화학습</button>
         <button id="show-shadow" aria-pressed="false" aria-controls="shadow-view">전략 진단</button>
-        <button id="show-broker" aria-pressed="false" aria-controls="broker-view">주문 연동</button>
-        <button id="show-feed" aria-pressed="false" aria-controls="feed-view">시세 수집</button>
+        <button id="show-memory" aria-pressed="false" aria-controls="memory-view">채팅·기억</button>
       </nav>
       <span id="link">로컬 연결 확인 중</span>
+      <span class="ops-badge">외부 주문 잠금</span>
       <a href="dashboard.html" target="_blank" rel="noopener">예시 대시보드 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M5 5h10v10"/></svg></a>
       <button data-action="exit" disabled>앱 종료</button>
     </div>
   </header>
+  <main class="wrap ops" id="dashboard-view" hidden>
+    <div class="title bar">
+      <h1>대시보드</h1>
+      <span class="ops-sub" id="dash-account">로컬 모의</span>
+      <button id="dash-refresh" disabled>상태 새로고침</button>
+    </div>
+    <div class="ops-banner">
+      <div><strong>외부 주문 잠금</strong><p id="dash-lock">주문 허가를 확인하지 못했습니다.</p></div>
+      <button class="ops-link" data-go="settings">증권사 설정 →</button>
+    </div>
+    <div class="ops-grid">
+      <section>
+        <div class="bar"><h2>가상 순자산</h2><button class="ops-link" data-go="paper">모의 계좌 →</button></div>
+        <strong class="ops-number" id="dash-equity">—</strong>
+        <p class="ops-note" id="dash-day">로컬 원장 · 증권사 잔고 미조회</p>
+        <dl class="ops-metrics" id="dash-money"></dl>
+        <div class="bar ops-rule">
+          <span id="dash-paper">거래 상태 미확인</span>
+          <button class="ops-stop" id="dash-stop" disabled>모의투자 중지</button>
+        </div>
+      </section>
+      <section>
+        <div class="bar"><h2>키움 모의 시세</h2><button class="ops-link" data-go="feed">시세 수집 →</button></div>
+        <dl class="ops-list" id="dash-feed"></dl>
+        <p class="ops-note warn" id="dash-pause" role="status"></p>
+      </section>
+      <section>
+        <div class="bar"><h2>최근 관찰 판단</h2><button class="ops-link" data-go="observation">매매 관찰 →</button></div>
+        <div id="dash-latest"></div>
+      </section>
+      <section>
+        <div class="bar"><h2>작업 상태</h2><span class="ops-sub">현재 세션</span></div>
+        <dl class="ops-list" id="dash-workers"></dl>
+        <p class="ops-note" id="dash-storage"></p>
+      </section>
+    </div>
+    <section><h2>최근 운영 기록</h2><ol class="ops-log" id="dash-events"></ol></section>
+    <footer><span>한국 시각 · 모의 계좌와 관찰 기록 분리</span><span>실전 주문 잠금</span></footer>
+  </main>
+  <main class="wrap ops" id="observation-view" hidden>
+    <div class="title bar">
+      <h1>매매 관찰</h1>
+      <span class="ops-sub" id="obs-health">연결 확인 중</span>
+      <button id="obs-refresh" disabled>새로고침</button>
+      <button id="obs-stop" class="ops-stop" disabled>관찰·수집 중지</button>
+    </div>
+    <div class="ops-banner">
+      <div><strong>외부 주문 잠금</strong><p id="obs-lock">주문 허가를 확인하지 못했습니다.</p></div>
+      <button class="ops-link" data-go="feed">관심 종목·시세 수집 →</button>
+    </div>
+    <p class="ops-note" id="obs-status" role="status"></p>
+    <p class="ops-error" id="obs-error" role="alert"></p>
+    <section class="ops-columns">
+      <div>
+        <h2>5분봉 판단</h2>
+        <p class="ops-note">고정된 계좌로 주문안만 만듭니다. 키움 모의 구독은 시세 수집에서 시작하세요.</p>
+        <div class="ops-controls">
+          <select id="obs-sample" aria-label="합성 관찰 시나리오" disabled>
+            <option value="normal">정상 수신</option><option value="gap">단절과 복구</option>
+          </select>
+          <button class="ops-primary" id="obs-demo" disabled>합성 관찰 시작</button>
+        </div>
+      </div>
+      <div>
+        <h2>로컬 주문 대조</h2>
+        <p class="ops-note">새 합성 입력과 연습 계좌로 접수·체결을 시험합니다. 이전 주문안은 보내지 않습니다.</p>
+        <div class="ops-controls">
+          <select id="obs-scenario" aria-label="주문 대조 시나리오" disabled>
+            <option value="normal">접수·부분 체결·정정·취소</option>
+            <option value="reject">주문 거절</option>
+            <option value="unknown">접수 응답 유실</option>
+            <option value="blocked">송신 차단</option>
+          </select>
+          <button id="obs-rehearse" disabled>로컬 대조 실행</button>
+        </div>
+      </div>
+    </section>
+    <section>
+      <div class="bar">
+        <h2>관찰 기록</h2>
+        <div class="ops-controls">
+          <select id="obs-history" disabled aria-label="관찰 기록 선택"><option>기록 없음</option></select>
+          <button id="obs-verify" disabled>판단 재생 검증</button>
+        </div>
+      </div>
+      <p class="ops-note" id="obs-source"></p>
+      <p id="obs-empty" class="empty">합성 관찰을 시작하거나 시세 수집에서 저장한 기록을 선택하세요.</p>
+      <div id="obs-result" hidden>
+        <dl id="obs-metrics" class="ops-metrics"></dl>
+        <p class="ops-note" id="obs-assessment"></p>
+        <p class="ops-note" id="obs-reasons"></p>
+        <details class="ops-rule"><summary>고정 입력과 처리 상태</summary>
+          <dl class="ops-list" id="obs-origin"></dl>
+        </details>
+      </div>
+    </section>
+    <section id="obs-orders" hidden>
+      <div class="bar"><h2>로컬 주문·체결 이력</h2><b id="obs-settled"></b></div>
+      <p class="ops-note" id="obs-alias"></p>
+      <dl id="obs-balance" class="ops-metrics"></dl>
+      <p id="obs-outcome" class="ops-note"></p>
+      <div class="scroll" tabindex="0" role="region" aria-label="로컬 주문별 잔고와 비용">
+        <table><thead><tr><th>가상 초</th><th>처리</th><th>수량</th><th>가격</th><th>수수료</th><th>세금</th><th>현금</th><th>예약</th><th>주문 번호</th><th>체결 번호</th></tr></thead>
+          <tbody id="obs-events"></tbody>
+        </table>
+      </div>
+      <details class="ops-rule"><summary>주문 추적 정보</summary><dl class="ops-list" id="obs-trace"></dl></details>
+    </section>
+    <section id="obs-decisions" hidden>
+      <div class="bar">
+        <h2>종목별 판단</h2>
+        <div class="ops-controls">
+          <select id="obs-symbol" aria-label="관찰 종목"></select>
+          <select id="obs-filter" aria-label="판단 조건">
+            <option value="">전체 판단</option><option value="buy">매수</option><option value="sell">매도</option>
+            <option value="keep">유지</option><option value="defer">보류</option>
+          </select>
+        </div>
+      </div>
+      <div class="ops-columns ops-chart-row">
+        <div>
+          <div class="bar"><strong id="obs-close"></strong><small>5분봉 판단 기준가 · 원</small></div>
+          <svg id="obs-chart" role="img" aria-label="마감 당시 판단 기준가 추이"></svg>
+          <p class="ops-note" id="obs-chart-note"></p>
+        </div>
+        <div><h3>선택한 판단의 근거</h3><dl class="ops-list" id="obs-detail"></dl></div>
+      </div>
+      <p class="empty" id="obs-no-match" hidden>해당 조건의 판단이 없습니다.</p>
+      <div class="scroll" id="obs-scroll" tabindex="0" role="region" aria-label="판단 시각 선택">
+        <table><thead><tr><th>5분봉 마감</th><th>순번</th><th>기준가</th><th>후보</th><th>방향</th><th>제안</th><th>승인</th><th>근거</th></tr></thead>
+          <tbody id="obs-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <footer><span id="obs-run-id"></span><span>한국 시각 · 실계좌 미연결</span></footer>
+  </main>
   <main class="wrap" id="paper-view">
     <div class="title bar">
       <h1>모의투자</h1>
@@ -801,6 +945,56 @@
     </div>
   </main>
 
+  <main class="wrap ops" id="settings-view" hidden>
+    <div class="title bar">
+      <h1>설정</h1>
+      <span class="ops-sub" id="settings-account">계좌 별칭 확인 중</span>
+      <button id="settings-refresh" disabled>상태 새로고침</button>
+    </div>
+    <p class="ops-note" id="settings-status" role="status"></p>
+    <p class="ops-error" id="settings-error" role="alert"></p>
+    <section>
+      <div class="bar"><h2>증권사 연결</h2><span class="ops-badge">키움 모의 · 국내주식 시세 전용</span></div>
+      <div class="ops-columns ops-rule">
+        <div>
+          <div class="bar">
+            <h3>모의투자 키</h3>
+            <span id="feed-key" class="feed-flag">확인 중</span>
+          </div>
+          <p class="feed-note"><a href="https://openapi.kiwoom.com/mgmt/VOpenApiRegView" target="_blank" rel="noopener noreferrer">키움 API 신청·관리 ↗</a><br>로그인 → <strong>모의투자 APP KEY 관리</strong></p>
+          <p class="feed-warn">모의투자용 키와 파일만 등록하세요. ‘계좌 APP KEY 관리’에서 받은 실전 키나 파일은 사용하지 마세요.</p>
+          <p class="feed-note" id="feed-key-info">이 PC의 키 등록 상태를 확인하고 있습니다.</p>
+          <div class="feed-key-actions">
+            <button id="feed-paste" aria-describedby="feed-key-info" disabled>키 붙여넣기</button>
+            <button id="feed-cancel-paste" hidden disabled>입력 취소</button>
+            <button id="feed-register" disabled>파일로 등록</button>
+            <button id="feed-remove" disabled>등록 삭제</button>
+          </div>
+        </div>
+        <div>
+          <h3>시세 조회 테스트</h3>
+          <dl class="ops-list" id="settings-connection"></dl>
+          <p class="ops-note" id="settings-symbols"></p>
+          <p class="ops-note">키움 모의 서버에서 5분봉을 받아 시세 기록에 저장합니다. 계좌 잔고는 조회하지 않습니다.</p>
+          <div class="ops-controls">
+            <button id="feed-fetch" disabled>키움 5분봉 조회</button>
+            <button class="ops-link" data-go="feed">종목·수집 기록 →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="ops-grid">
+      <section>
+        <div class="bar"><h2>실전 계좌</h2><span class="ops-badge">잠금</span></div>
+        <p class="ops-note">실전 키 등록과 서버 전환은 지원하지 않습니다. 키움 모의 장중 수신, 판단 재생과 주문 안전 검증이 남아 있습니다.</p>
+      </section>
+      <section>
+        <div class="bar"><h2>AI 연결과 비용 한도</h2><button data-go="memory" class="ops-link">채팅·기억 →</button></div>
+        <p class="ops-note">대화와 연구 인계는 로컬 모의 모델을 사용합니다. 일·월 한도와 압축을 조정할 수 있습니다. 외부 모델 연결과 알림 전송은 꺼져 있습니다.</p>
+      </section>
+    </div>
+    <footer><span>키 등록과 삭제는 이 PC의 해당 별칭에만 적용됩니다.</span><span>Windows 자격 증명 관리자</span></footer>
+  </main>
   <main class="wrap" id="feed-view" hidden>
     <div class="bar title">
       <h1>시세 수집</h1>
@@ -837,21 +1031,6 @@
       <div class="feed-tools">
         <div>
           <div class="bar">
-            <h3>모의투자 키</h3>
-            <span id="feed-key" class="feed-flag">확인 중</span>
-          </div>
-          <p class="feed-note"><a href="https://openapi.kiwoom.com/mgmt/VOpenApiRegView" target="_blank" rel="noopener noreferrer">키움 API 신청·관리 ↗</a><br>로그인 → <strong>모의투자 APP KEY 관리</strong></p>
-          <p class="feed-warn">모의투자용 키와 파일만 등록하세요. ‘계좌 APP KEY 관리’에서 받은 실전 키나 파일은 사용하지 마세요.</p>
-          <p class="feed-note" id="feed-key-info">이 PC의 키 등록 상태를 확인하고 있습니다.</p>
-          <div class="feed-key-actions">
-            <button id="feed-paste" aria-describedby="feed-key-info" disabled>키 붙여넣기</button>
-            <button id="feed-cancel-paste" hidden disabled>입력 취소</button>
-            <button id="feed-register" disabled>파일로 등록</button>
-            <button id="feed-remove" disabled>등록 삭제</button>
-          </div>
-        </div>
-        <div>
-          <div class="bar">
             <h3>구독 종목</h3>
             <small>6자리 코드 · 쉼표로 구분</small>
           </div>
@@ -874,11 +1053,11 @@
             <button id="feed-sample" disabled>로컬 시험</button>
           </div>
           <p class="feed-note">로컬 시험은 키 없이 합성 시세를 사용합니다.</p>
-          <div class="feed-pair">
-            <button id="feed-fetch" disabled>키움 5분봉 조회</button>
+          <div class="feed-line">
             <button id="feed-stream" disabled>키움 실시간 구독</button>
+            <button id="feed-settings" data-go="settings">증권사 설정 →</button>
           </div>
-          <p class="feed-note">키움 모의 서버에는 직접 선택할 때만 연결합니다.</p>
+          <p class="feed-note" id="feed-setup">모의 키 등록과 5분봉 조회는 설정에서 할 수 있습니다.</p>
         </div>
       </div>
     </section>
@@ -901,6 +1080,10 @@
           <label for="feed-run-id">실행 ID <input id="feed-run-id" readonly title="실행 ID를 선택해 복사하세요."></label>
         </div>
         <p class="feed-warn" id="feed-continuity" hidden></p>
+        <div class="bar ops-banner">
+          <span id="feed-inspect-note">마감 판정이 남은 기록을 매매 관찰에서 평가합니다.</span>
+          <button id="feed-inspect" disabled>판단 확인 →</button>
+        </div>
         <dl id="feed-metrics"></dl>
         <div id="feed-latency" hidden>
           <h3>종목별 수신과 봉 확정</h3>
@@ -992,6 +1175,107 @@
       </div>
     </section>
     <footer><span>한국 시각 · 가격 단위 원 · 거래량 단위 주</span><span>시세 조회 전용</span></footer>
+  </main>
+  <main class="wrap ops" id="memory-view" hidden>
+    <div class="title bar">
+      <h1>채팅·기억</h1>
+      <span id="mem-scope" class="ops-sub">로컬 조회 전용 · 외부 전송 차단</span>
+      <button id="mem-refresh" disabled>새로고침</button>
+    </div>
+    <p id="mem-notice" class="ops-note" role="status"></p>
+    <p id="mem-error" class="ops-error" role="alert"></p>
+    <div class="ops-grid memory-grid">
+      <section>
+        <div class="bar"><h2>연구 대화</h2><button id="mem-clear" class="ops-link" disabled>대화·기억 지우기</button></div>
+        <p class="ops-note">관심 주제를 입력해 조사 초안을 만드세요. 주문, 한도와 감시 종목은 바뀌지 않습니다.</p>
+        <div class="ops-controls" id="mem-examples">
+          <button disabled>양자컴퓨터 관련주도 찾아보자</button>
+          <button disabled>반도체에 관심 있어</button>
+        </div>
+        <ol id="mem-messages" aria-label="대화 내역" tabindex="0"></ol>
+        <label for="mem-text" class="ops-note">인증 키, 계좌번호와 개인정보를 입력하지 마세요.</label>
+        <div class="mem-compose">
+          <textarea id="mem-text" aria-describedby="mem-input-info" placeholder="한글·문장 부호로 입력 · 최대 2,000자" rows="2" autocomplete="off" spellcheck="false" maxlength="2000" disabled></textarea>
+          <button id="mem-send" class="ops-primary" disabled>보내기</button>
+        </div>
+        <p class="ops-note warn" id="mem-input-info" role="status"></p>
+        <div class="bar ops-rule">
+          <div>
+            <strong id="mem-mode-label">대화 예산 확인 중</strong>
+            <p class="ops-note" id="mem-budget"></p>
+          </div>
+          <button id="mem-summarize" disabled>수동 요약</button>
+        </div>
+        <progress id="mem-usage" aria-label="대화 예산 사용량"></progress>
+        <details><summary id="mem-history">요약 이력</summary><ol class="ops-log" id="mem-summaries"></ol></details>
+      </section>
+      <section>
+        <div class="bar"><h2>기억과 압축</h2><span class="ops-badge" id="mem-retention">조회 중</span></div>
+        <p class="ops-note" id="mem-policy"></p>
+        <fieldset id="mem-settings" disabled>
+          <legend>현재 대화 설정</legend>
+          <label>압축 방식
+            <select id="mem-mode"><option value="auto">필요할 때만</option><option value="off">압축 안 함</option><option value="turn">매 턴마다</option></select>
+          </label>
+          <label>대화 모델
+            <select id="mem-model"><option value="A">모의 A</option><option value="B">모의 B</option></select>
+          </label>
+          <label>자동 시작 (%)<input id="mem-threshold" type="number" min="2" max="100" required></label>
+          <label>압축 목표 (%)<input id="mem-target" type="number" min="1" max="99" required></label>
+          <label>원문 유지 (질답 쌍)<input id="mem-recent" type="number" min="0" max="20" required></label>
+          <label>요약 모델
+            <select id="mem-summary_model"><option value="A">모의 A</option><option value="B">모의 B</option></select>
+          </label>
+          <label>하루 한도 (모의)<input id="mem-daily" type="number" min="0" max="1000000" required></label>
+          <label>월 한도 (모의)<input id="mem-monthly" type="number" min="0" max="1000000" required></label>
+          <label><input id="mem-read" type="checkbox">장기 기억 읽기</label>
+          <label><input id="mem-save" type="checkbox">새 기억 저장</label>
+          <label><input id="mem-retain" type="checkbox">대화 원문 보존</label>
+          <label><input id="mem-handoff" type="checkbox">연구 인계 허용</label>
+        </fieldset>
+        <div class="bar"><p class="ops-note" id="mem-change"></p><button id="mem-apply" disabled>설정 적용</button></div>
+        <h3 class="ops-rule">저장된 기억과 출처</h3>
+        <ul class="ops-log" id="mem-memories"></ul>
+      </section>
+    </div>
+    <section>
+      <div class="bar"><h2>연구 인계</h2><span id="mem-status" class="ops-badge">초안 대기</span></div>
+      <p class="ops-note">합성 종목 15개를 조사합니다. 모의 A의 처리 한도에 도달하면 인계를 허용한 경우에만 남은 대상을 모의 B가 이어받습니다.</p>
+      <div class="ops-columns ops-rule">
+        <div>
+          <h3>조사 초안</h3>
+          <p id="mem-draft" class="ops-note"></p>
+          <div class="ops-controls">
+            <button class="ops-primary" id="mem-research" disabled>연구 시작</button>
+            <button id="mem-resume" disabled>이어서 조사</button>
+            <button id="mem-stop" class="ops-stop" disabled>연구 중지</button>
+          </div>
+        </div>
+        <div>
+          <div class="bar"><h3 id="mem-count">완료한 대상 없음</h3><span id="mem-transfers"></span></div>
+          <progress id="mem-progress" aria-label="연구 진행률" max="15" value="0"></progress>
+          <p id="mem-reason" class="ops-note"></p>
+          <details id="mem-details" hidden><summary>대상별 채택 모델</summary>
+            <div id="mem-results"></div>
+            <p id="mem-job" class="ops-note"></p>
+          </details>
+        </div>
+      </div>
+    </section>
+    <section>
+      <div class="bar"><h2>모의 비용과 지연</h2><span class="ops-sub">모의 단위 · 실제 과금 없음</span></div>
+      <dl id="mem-cost" class="ops-metrics"></dl>
+      <p class="ops-note" id="mem-limits"></p>
+      <details class="ops-rule"><summary>압축 방식별 사용 내역</summary>
+        <p class="ops-note">오늘 각 방식으로 실행한 작업의 합계입니다. 요약·재시도 비용은 확정 비용에 포함되며 미확정 예약은 대조 전까지 유지됩니다.</p>
+        <div class="scroll" role="region" tabindex="0" aria-label="사용 내역 비교">
+          <table><thead><tr><th>방식</th><th>입력 토큰</th><th>출력 토큰</th><th>확정</th><th>요약</th><th>재시도</th><th>미확정 예약</th><th>모의 지연</th></tr></thead>
+            <tbody id="mem-by-mode"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+    <footer><span id="mem-permission"></span><span>한국 시각 · 로컬 모의 모델</span></footer>
   </main>
 </body>
 </html>

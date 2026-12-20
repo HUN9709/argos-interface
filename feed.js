@@ -190,12 +190,22 @@
     ui('paste').textContent = pasting ? '입력 창 다시 보기' : '키 붙여넣기';
     ui('cancel-paste').hidden = !pasting;
     ui('refresh').disabled = finished || updating;
+    get('settings-refresh').disabled = finished || updating;
     for (const field of ['symbols','risk','wait','capacity','scenario'])
       ui(field).disabled = blocked || current.busy;
     for (const key of Object.keys(buttons))
       ui(key).disabled = blocked || !buttonCommand(key);
     ui('history').disabled = blocked || current.busy || !current.recent.length;
     ui('hint').textContent = current ? options(form(),current.required).error || '' : '';
+    const choice = form();
+    get('settings-symbols').textContent = ui('hint').textContent ||
+      '시세 수집 설정 · 관심 ' + (choice.symbols || '없음') + ' · 위험 감시 ' + (choice.risk || '없음')
+      + ' · 필수 ' + (current?.required.join(', ') || '없음') + ' · 최대 ' + choice.capacity + '종목';
+    const report = current?.report;
+    const eligible = report?.format === 'feed.v2' && report.source !== 'history' && report.complete;
+    ui('inspect').disabled = blocked || current.busy || !eligible;
+    ui('inspect-note').textContent = eligible ? '마감 당시 정보만 사용해 관찰 판단을 확인합니다.'
+      : '정상 종료한 체결 기록과 마감 순번이 필요합니다. 과거 조회분은 제외됩니다.';
     const wait = suggestion(current?.report);
     ui('apply').disabled = blocked || current.busy || !int(wait,0,60000) || wait === form().wait_ms;
   }
@@ -476,6 +486,15 @@
   function error(message) {
     ui('error').textContent = message;
     ui('error').hidden = !message;
+    get('settings-error').textContent = message;
+    get('settings-status').textContent = ui('status').textContent;
+    get('settings-account').textContent = current ? '로컬 계좌 별칭 ' + current.account : '계좌 미확인';
+    ui('setup').textContent = !current ? '키 등록 상태 미확인' : current.registered
+      ? '모의 키 등록됨 · 선택한 경우에만 키움 모의 서버에 연결합니다.'
+      : '미등록 · 증권사 설정에서 모의 키를 등록한 뒤 구독하세요.';
+    document.dispatchEvent?.(new CustomEvent('argos:feed',{detail:{
+      feed:current, info:current && connection(current), storage:ui('storage').textContent
+    }}));
   }
 
   async function request(body = null, run = '', background = false) {
@@ -558,13 +577,19 @@
     ui('key-info').textContent = '단독 화면에서는 키를 등록하거나 조회할 수 없습니다.';
     return;
   }
-  const visible = () => !ui('view').hidden && !document.hidden;
+  const tabs = ['feed','settings','dashboard','observation'];
+  const visible = () => tabs.some(tab => !get(tab + '-view').hidden) && !document.hidden;
   const refresh = () => { if (visible()) request(null,selected); };
-  get('show-feed').addEventListener('click',refresh);
-  // The example dashboard can open this tab. Key selection and broker access stay manual.
-  if (location.hash === '#feed') get('show-feed').click();
+  for (const tab of tabs) get('show-' + tab).addEventListener('click',refresh);
   document.addEventListener('visibilitychange',refresh);
   ui('refresh').addEventListener('click',refresh);
+  get('dash-refresh').addEventListener('click',refresh);
+  get('settings-refresh').addEventListener('click',refresh);
+  get('obs-refresh').addEventListener('click',refresh);
+  ui('inspect').addEventListener('click',() => {
+    if (current?.report && !ui('inspect').disabled)
+      document.dispatchEvent(new CustomEvent('argos:inspect',{detail:current.report.run_id}));
+  });
   ui('run-id').addEventListener('focus',event => event.target.select());
   for (const key of Object.keys(buttons)) {
     ui(key).addEventListener('click',() => {
