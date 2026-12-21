@@ -14,6 +14,9 @@
   <link rel="stylesheet" href="broker.css">
   <link rel="stylesheet" href="feed.css">
   <link rel="stylesheet" href="operations.css">
+  <link rel="stylesheet" href="instances.css">
+  <link rel="stylesheet" href="depth.css">
+  <link rel="stylesheet" href="rl.css">
   <script src="app.js" defer></script>
   <script src="replay.js" defer></script>
   <script src="compare.js" defer></script>
@@ -22,7 +25,12 @@
   <script src="broker.js" defer></script>
   <script src="feed.js" defer></script>
   <script src="operations.js" defer></script>
+  <script src="us.js" defer></script>
+  <script src="context.js" defer></script>
   <script src="memory.js" defer></script>
+  <script src="instances.js" defer></script>
+  <script src="depth.js" defer></script>
+  <script src="rl.js" defer></script>
   <!--ARGOS_EXTRA_HEAD-->
 </head>
 <body>
@@ -48,6 +56,8 @@
         </div>
         <div role="group" aria-label="연구">
           <span class="nav-name" aria-hidden="true">연구</span>
+          <button id="show-depth" aria-pressed="false" aria-controls="depth-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4 5h5m-7 5h7m-5 5h5m6-5h4m-4 5h7m-7 5h5"/></svg>호가 연구</button>
+          <button id="show-instances" aria-pressed="false" aria-controls="instances-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v6H9zM3 16h6v5H3zM15 16h6v5h-6zM6 16v-3h12v3m-6-3v-3"/></svg>운용 레시피</button>
           <button id="show-newsroom" aria-pressed="false" aria-controls="newsroom-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20h12a3 3 0 0 0 3-3V4H7v13a3 3 0 0 1-6 0V8h6m4 1h6m-6 4h6m-6 4h4"/></svg>뉴스 분석</button>
           <button id="show-replay" aria-pressed="false" aria-controls="replay-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6m1-1 5 3-5 3z"/></svg>전략 재생</button>
           <button id="show-shadow" aria-pressed="false" aria-controls="shadow-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 16a7 7 0 1 1 2-2l5 5-2 2zM7 11l2-3 2 3 2-3"/></svg>전략 진단</button>
@@ -57,6 +67,7 @@
           <button id="show-studio" aria-pressed="false" aria-controls="studio-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6m-5 0v6L4 19a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1l-6-9V4M8 14h8"/></svg>학습 실험실</button>
           <button id="show-compare" aria-pressed="false" aria-controls="compare-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM12 4v16M6 15v-3m3 3V9m6 6V8m3 7v-5"/></svg>모델 비교</button>
           <button id="show-lab" aria-pressed="false" aria-controls="lab-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4"/></svg>강화학습</button>
+          <button id="show-rl" aria-pressed="false" aria-controls="rl-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16V9h4v7m2 0V4h4v12m2 0v-5h3v5"/></svg>PPO 실험</button>
           <button id="show-memory" aria-pressed="false" aria-controls="memory-view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/></svg>채팅·기억</button>
         </div>
         <div role="group" aria-label="시스템">
@@ -146,6 +157,14 @@
         </section>
       </div>
     </div>
+    <section id="dash-context" aria-labelledby="dash-context-title">
+      <div class="bar">
+        <h2 id="dash-context-title">시장 환경</h2>
+        <button class="ops-link" id="context-open" aria-controls="context-panel">수집 설정·전체 자료 →</button>
+      </div>
+      <p class="ops-note" id="dash-context-note">통합 앱에서 저장된 지표를 확인하세요.</p>
+      <dl id="dash-context-rows" class="ops-metrics"></dl>
+    </section>
     <section id="dash-tools">
       <div class="bar"><h2>작업 상태</h2><button class="ops-link" data-go="system">모듈·로그 →</button></div>
       <dl class="ops-metrics" id="dash-workers"></dl>
@@ -346,6 +365,9 @@
     </section>
     <footer><span>시각은 한국 기준입니다.</span><span>실전 주문 잠금</span></footer>
   </main>
+  <main class="wrap ops" id="instances-view" hidden><!--ARGOS_INSTANCES--></main>
+  <main class="wrap ops" id="depth-view" hidden><!--ARGOS_DEPTH--></main>
+  <main class="wrap ops" id="rl-view" hidden><!--ARGOS_RL--></main>
   <main class="wrap ops" id="newsroom-view" hidden><!--ARGOS_NEWSROOM--></main>
   <main class="wrap ops" id="studio-view" hidden><!--ARGOS_STUDIO--></main>
   <main class="wrap" id="paper-view" hidden>
@@ -1143,6 +1165,35 @@
         </div>
       </div>
     </section>
+    <section id="context-panel" aria-labelledby="context-title" tabindex="-1">
+      <div class="bar">
+        <div class="bar"><h2 id="context-title">시장 환경</h2><span class="ops-badge">지표 조회 전용 · 주문 차단</span></div>
+        <div class="ops-controls">
+          <button id="context-demo" disabled>합성 예제 저장</button>
+          <button id="context-refresh" disabled>저장 자료 새로고침</button>
+        </div>
+      </div>
+      <p class="ops-note">국내 업종과 미국 지수, ETF, 변동성 지수(VIX), 환율을 비교합니다. ETF는 원지수와 구분합니다. 새로고침과 합성 예제는 외부에 연결하지 않습니다.</p>
+      <p id="context-status" role="status" class="ops-note">통합 앱에서 상태를 확인하세요.</p>
+      <p id="context-error" role="alert" class="ops-error"></p>
+    </section>
+    <section id="us-panel" aria-labelledby="us-title">
+      <div class="bar">
+        <div class="bar"><h2 id="us-title">미국 모의투자</h2><span class="ops-badge">조회 전용 · 실계좌와 주문 차단</span></div>
+        <button id="us-refresh" disabled>미국 상태 새로고침</button>
+      </div>
+      <p class="ops-note">각 모의 계좌의 키는 아래 Windows 창에서만 등록하세요. 실전 키나 국내 모의 키 등록란을 사용하지 마세요.</p>
+      <p class="ops-note">Windows 창의 세 번째 칸에는 모의 계좌 끝 4자리를 입력하세요. 잔고를 조회할 때 같은 4자리를 다시 확인합니다.</p>
+      <div class="ops-banner">
+        <div>
+          <strong id="us-market">뉴욕 정규장 확인 전</strong>
+          <p id="us-status" role="status">통합 앱에서 상태를 확인하세요.</p>
+        </div>
+        <button id="us-show" hidden disabled>Windows 창 다시 표시</button>
+        <button class="ops-stop" id="us-stop" hidden disabled>작업 중지</button>
+      </div>
+      <p id="us-error" class="ops-error" role="alert"></p>
+    </section>
     <div class="ops-grid">
       <section>
         <div class="bar"><h2>실전 계좌</h2><span class="ops-badge">잠금</span></div>
@@ -1209,6 +1260,7 @@
             <label>입력 대기 (ms)<input id="feed-wait" type="number" min="0" max="60000" value="2000" required disabled></label>
           </div>
           <p id="feed-required" class="feed-note"></p>
+          <button id="feed-preset" disabled hidden>레시피 관심 목록 불러오기</button>
           <p id="feed-hint" class="feed-warn" role="status"></p>
         </div>
         <div>
@@ -1367,6 +1419,7 @@
           <button id="mem-send" class="ops-primary" disabled>보내기</button>
         </div>
         <p class="ops-note warn" id="mem-input-info" role="status"></p>
+        <button class="ops-link" id="mem-theme" disabled>운용 레시피에서 테마 만들기 →</button>
         <div class="bar ops-rule">
           <div>
             <strong id="mem-mode-label">대화 예산 확인 중</strong>
@@ -1445,5 +1498,193 @@
     </section>
     <footer><span id="mem-permission"></span><span>한국 시각 · 로컬 모의 모델</span></footer>
   </main>
+  <template id="context-content">
+    <div class="ops-columns ops-rule">
+      <div>
+        <label class="context-field">자료 출처<select id="context-source" disabled></select></label>
+        <p class="ops-note" id="context-guide"></p>
+        <fieldset id="context-picker" disabled>
+          <legend id="context-limit">항목 선택</legend>
+          <div id="context-items"></div>
+          <label id="context-custom-label" hidden>직접 입력할 국내 업종 코드
+            <input id="context-custom" type="text" inputmode="numeric" autocomplete="off" placeholder="숫자 3자리" maxlength="3">
+          </label>
+        </fieldset>
+      </div>
+      <div>
+        <div class="bar"><h3>수집 조건</h3><span id="context-access" class="tag">확인 전</span></div>
+        <label id="context-day-label" class="context-field" hidden>기준일<input type="date" id="context-day" autocomplete="off" disabled></label>
+        <p id="context-hint" class="ops-note"></p>
+        <label id="context-approval"><input id="context-consent" type="checkbox" autocomplete="off" disabled>선택한 출처에서 표시된 항목을 한 번 수집하는 데 동의합니다.</label>
+        <div class="ops-controls">
+          <button id="context-current" disabled hidden>현재 지표 조회</button>
+          <button id="context-history" disabled hidden>하루 1분봉 수집</button>
+          <button id="context-stream" disabled hidden>실시간 60초 관찰</button>
+          <button id="context-daily" disabled hidden>45일 일별 자료 수집</button>
+          <button id="context-stop" class="ops-stop" disabled hidden>시장 환경 수집 중지</button>
+        </div>
+      </div>
+    </div>
+    <details class="ops-rule" id="context-local">
+      <summary>일별 지수·환율 CSV 가져오기</summary>
+      <p class="ops-note">이용 권한이 있는 자료만 가져오세요. 공개 시각은 시간대를 포함해 입력합니다. UTF-8, 최대 256KiB, 1,000행까지 지원합니다.</p>
+      <p class="ops-note">지원 코드 · COMP, NDX, SPX, DJIA, DJX, VIX, USDKRW, 001, 101, 201</p>
+      <pre>code,day,price,available_at
+COMP,2026-12-18,21000.5,2026-12-19T08:00:00+09:00</pre>
+      <label class="context-field">일별 CSV 파일<input type="file" id="context-file" accept=".csv,text/csv" disabled></label>
+      <p class="ops-note" id="context-file-note" role="status"></p>
+      <label id="context-permission"><input id="context-rights" type="checkbox" autocomplete="off" disabled>이 자료의 이용 권한이 있으며 이 PC에 가져오는 데 동의합니다.</label>
+      <div class="ops-controls"><button id="context-import" disabled>일별 CSV 가져오기</button></div>
+    </details>
+    <div class="bar ops-rule"><h3>시장 지표와 업종 등락</h3><span id="context-asof" class="ops-sub"></span></div>
+    <p class="ops-note" id="context-summary">저장된 자료가 없습니다.</p>
+    <div id="context-results" hidden>
+      <div class="scroll" role="region" tabindex="0" aria-label="시장 환경 지표와 수집 시각">
+        <table>
+          <thead><tr><th>항목 · 출처</th><th>유형 · 주기</th><th>거래일</th><th>지표값</th><th>등락률</th><th>변동성</th>
+            <th>상승 / 하락 / 보합</th><th>수집 / 누락</th><th>기준 / 사용 가능 시각 (한국)</th><th>상태</th><th>자료</th></tr></thead>
+          <tbody id="context-rows"></tbody>
+        </table>
+      </div>
+      <p id="context-download" role="status" class="ops-note"></p>
+      <p class="ops-note" id="context-ecb" hidden>ECB 기준환율로 계산한 참고용 원/달러 · 실제 거래용 아님</p>
+      <p class="ops-note">1분봉은 첫 시가 대비, 일별 자료와 실시간 값은 전일 대비 등락률입니다. 변동성은 최근 최대 20개 구간의 단순수익률 표준편차로 연율화하지 않습니다. —는 미확인 또는 해당 없음입니다.</p>
+      <p class="ops-note">국내 정규장 분봉은 09:00~15:20과 15:30 종가를 합쳐 382개 시점으로 집계합니다. 변동성은 종가 경매 전까지 연속된 수익률을 최대 20개 사용합니다.</p>
+      <p class="ops-note">국내 현재 지수는 거래일 정보가 없어 조회 수신 시각을 표시합니다. 장외 조회와 지연 자료, 합성 예제는 현재 시세로 해석하지 마세요.</p>
+      <p class="ops-note">사용 가능 시각은 자료의 공개·수신 시점입니다. 일별 CSV와 과거 자료를 나중에 가져와도 앱에서 수집하기 전의 판단에는 반영하지 않습니다.</p>
+    </div>
+  </template>
+  <template id="us-content">
+    <div class="ops-columns us-accounts">
+      <div>
+        <div class="bar"><h3>키움 미국 모의</h3><span id="us-kiwoom-key" class="tag">등록 미확인</span></div>
+        <div class="ops-controls">
+          <button id="us-kiwoom-paste" aria-label="키움 미국 모의 키 등록" disabled>Windows 키 등록</button>
+          <button id="us-kiwoom-delete" class="ops-stop" aria-label="키움 미국 모의 키 삭제" disabled>등록 삭제</button>
+        </div>
+        <label class="us-suffix">해외주식 모의계좌 8자리 중 끝 4자리<input id="us-kiwoom-suffix" type="text" inputmode="numeric" maxlength="4" autocomplete="off" spellcheck="false" disabled></label>
+        <div class="ops-controls us-check">
+          <label class="us-consent"><input type="checkbox" id="us-kiwoom-consent" autocomplete="off" disabled>키움 미국 모의 계좌와 잔고 조회에 한 번 동의합니다.</label>
+          <button id="us-kiwoom-balance" aria-label="키움 미국 모의 계좌 확인 및 잔고 조회" disabled>계좌 확인·잔고 조회</button>
+        </div>
+        <dl class="ops-list" id="us-kiwoom-summary"></dl>
+      </div>
+      <div>
+        <div class="bar"><h3>Alpaca Paper</h3><span id="us-alpaca-key" class="tag">등록 미확인</span></div>
+        <div class="ops-controls">
+          <button id="us-alpaca-paste" aria-label="Alpaca Paper 키 등록" disabled>Windows 키 등록</button>
+          <button id="us-alpaca-delete" class="ops-stop" aria-label="Alpaca Paper 키 삭제" disabled>등록 삭제</button>
+        </div>
+        <label class="us-suffix">Paper Account Number 끝 4자리<input id="us-alpaca-suffix" type="text" maxlength="4" autocomplete="off" spellcheck="false" disabled></label>
+        <div class="ops-controls us-check">
+          <label class="us-consent"><input type="checkbox" id="us-alpaca-consent" autocomplete="off" disabled>Alpaca Paper 계좌와 잔고 조회에 한 번 동의합니다.</label>
+          <button id="us-alpaca-balance" aria-label="Alpaca Paper 계좌 확인 및 잔고 조회" disabled>계좌 확인·잔고 조회</button>
+        </div>
+        <dl class="ops-list" id="us-alpaca-summary"></dl>
+      </div>
+    </div>
+    <div class="bar ops-rule">
+      <h3>미국 모의 자산 · USD</h3>
+      <button id="us-clear" class="ops-link" disabled>잔고·실시간 시세·수수료 결과 지우기</button>
+    </div>
+    <p class="ops-note">끝 4자리가 일치한 계좌의 잔고를 최대 5분간 표시합니다. 합계는 연구용이며 같은 전략을 여러 계좌에서 모의 운용하면 중복될 수 있습니다.</p>
+    <p id="us-coverage" class="ops-note"></p>
+    <dl id="us-total" class="ops-metrics"></dl>
+    <div class="ops-controls us-inputs">
+      <label>수동 환율 (원/USD)<input id="us-rate" type="text" inputmode="decimal" autocomplete="off" placeholder="소수점 이하 4자리까지" disabled></label>
+      <label>환전 비용 (bp)<input id="us-fee" type="number" min="0" max="1000" step="1" inputmode="numeric" autocomplete="off" disabled></label>
+      <button id="us-fx" disabled>환산 기준 저장</button>
+    </div>
+    <p class="ops-note" id="us-fx-info">1bp는 0.01%입니다. 환율은 직접 입력하며 실제 환전은 발생하지 않습니다.</p>
+    <div id="us-combined-panel" hidden>
+      <h3 class="ops-rule">국내·미국 모의 자산 합계</h3>
+      <dl id="us-combined" class="ops-metrics"></dl>
+      <p class="ops-note">국내 금액은 이 PC의 연습 계좌 평가액입니다. 증권사에서 조회한 키움 국내 모의 잔고는 포함하지 않습니다. 미국 금액은 환전 비용 차감 전 기준입니다.</p>
+    </div>
+    <div id="us-holdings" class="scroll" role="region" tabindex="0" aria-label="미국 모의 계좌별 보유 종목" hidden>
+      <table><thead><tr><th>출처</th><th>종목</th><th>보유 (주)</th><th>평균 단가 (USD)</th><th>현재가 (USD)</th></tr></thead>
+        <tbody id="us-positions"></tbody></table>
+    </div>
+    <h3 class="ops-rule">미국 관심 종목과 시세</h3>
+    <div class="ops-controls us-inputs">
+      <label>관심 종목 (최대 3개)<input type="text" id="us-symbols" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AAPL, MSFT, NVDA" disabled></label>
+      <button id="us-watch" disabled>종목 저장</button>
+      <button id="us-preset" disabled hidden>레시피 관심 목록 불러오기</button>
+    </div>
+    <p id="us-watch-info" class="ops-note"></p>
+    <div class="ops-controls us-inputs">
+      <label>시세 출처<select id="us-provider" disabled>
+        <option value="kiwoom">키움 미국 모의</option><option value="alpaca">Alpaca Paper</option><option value="both">두 곳 모두</option>
+      </select></label>
+      <label>과거 1분봉 조회일 (뉴욕)<input type="date" id="us-day" autocomplete="off" disabled></label>
+    </div>
+    <label class="us-consent"><input type="checkbox" id="us-consent" autocomplete="off" disabled>선택한 출처에 저장된 종목의 시세 조회를 한 번 요청하는 데 동의합니다.</label>
+    <div class="ops-controls">
+      <button id="us-history" class="ops-primary" disabled>하루 1분봉 수집</button>
+      <button id="us-stream" disabled>실시간 60초 관찰</button>
+      <button id="us-stream-stop" class="ops-stop" hidden disabled>관찰 중지</button>
+    </div>
+    <p class="ops-note" id="us-market-note"></p>
+    <p class="ops-error" id="us-warning" role="status"></p>
+    <div id="us-tape" hidden>
+      <h3 class="ops-rule">최근 시세 · USD</h3>
+      <div class="scroll" role="region" tabindex="0" aria-label="출처별 시세와 호가">
+        <table><thead><tr><th>종목</th><th>출처</th><th>최근가</th><th>매수 호가</th><th>매도 호가</th><th>뉴욕 시각</th><th>상태</th></tr></thead>
+          <tbody id="us-quotes"></tbody></table>
+      </div>
+    </div>
+    <div id="us-archive" hidden>
+      <h3 class="ops-rule">정규장 1분봉</h3>
+      <div class="scroll" role="region" tabindex="0" aria-label="출처별 1분봉 수집 결과와 CSV 저장">
+        <table><thead><tr><th>종목</th><th>출처</th><th>뉴욕 거래일</th><th>수집 (분)</th><th>누락 (분)</th><th>마지막 종가 (USD)</th><th>거래량 (주)</th><th>저장</th></tr></thead>
+          <tbody id="us-bars"></tbody></table>
+      </div>
+      <p id="us-download" class="ops-note" role="status"></p>
+      <h3 class="ops-rule">두 출처 교차 비교</h3>
+      <p class="ops-note">Alpaca에서 키움 값을 뺀 차이입니다. 가격은 마지막 공통 분의 키움 종가를 기준으로, 거래량은 공통 분의 합계로 비교합니다.</p>
+      <div class="scroll" role="region" tabindex="0" aria-label="종가와 거래량 교차 비교">
+        <table><thead><tr><th>종목</th><th>뉴욕 거래일</th><th>공통 (분)</th><th>종가 차이 (bp)</th><th>거래량 차이 (주)</th></tr></thead>
+          <tbody id="us-comparisons"></tbody></table>
+      </div>
+    </div>
+    <div id="us-fees-panel">
+      <div class="bar ops-rule">
+        <h3>양사 매매 수수료 비교</h3>
+        <span class="tag">모의 비교 예시 · 계좌 확정 요율 아님</span>
+      </div>
+      <p class="ops-note">동일한 가격과 수량으로 한 번씩 매수·매도한다고 가정합니다. 환전·스프레드·규제 비용은 별도입니다. 실제 계좌에 적용되는 조건을 확인하고 예시값을 수정하세요.</p>
+      <div class="ops-controls us-inputs">
+        <label>주당 가격 (USD)<input id="us-price" type="text" inputmode="decimal" value="200" autocomplete="off" disabled></label>
+        <label>거래 수량 (주)<input id="us-qty" type="number" inputmode="numeric" min="1" step="1" value="1" autocomplete="off" disabled></label>
+        <button id="us-reference" class="ops-link" hidden disabled>공통 종가 적용</button>
+      </div>
+      <p class="ops-note" id="us-reference-info"></p>
+      <div class="ops-columns">
+        <fieldset>
+          <legend>키움 미국 모의</legend>
+          <label>편도 요율 (bp)<input id="us-kiwoom-bps" type="text" inputmode="decimal" value="25" autocomplete="off" disabled></label>
+          <label>주문당 최소 (USD)<input id="us-kiwoom-minimum" type="text" inputmode="decimal" value="0" autocomplete="off" disabled></label>
+          <label>주당 비용 (USD)<input id="us-kiwoom-per_share" type="text" inputmode="decimal" value="0" autocomplete="off" disabled></label>
+          <label>매도 기타 비용 합계 (USD)<input id="us-kiwoom-extras" type="text" inputmode="decimal" value="0" autocomplete="off" disabled></label>
+        </fieldset>
+        <fieldset>
+          <legend>Alpaca Paper</legend>
+          <label>편도 요율 (bp)<input id="us-alpaca-bps" type="text" inputmode="decimal" value="0" autocomplete="off" disabled></label>
+          <label>주문당 최소 (USD)<input id="us-alpaca-minimum" type="text" inputmode="decimal" value="0" autocomplete="off" disabled></label>
+          <label>주당 비용 (USD)<input id="us-alpaca-per_share" type="text" inputmode="decimal" value="0" autocomplete="off" disabled></label>
+          <label>매도 기타 비용 합계 (USD)<input id="us-alpaca-extras" type="text" inputmode="decimal" value="0" autocomplete="off" disabled></label>
+        </fieldset>
+      </div>
+      <p class="ops-note">편도 요율은 매매대금 기준입니다. 25bp는 0.25%입니다. 비율 수수료와 주당 비용의 합계가 주문당 최소 비용보다 작으면 최소 비용을 적용합니다. 기타 비용은 매도 시 한 번만 더합니다.</p>
+      <div class="ops-controls">
+        <button class="ops-primary" id="us-fees" disabled>수수료 비교 계산</button>
+        <span class="ops-sub" id="us-fees-status" role="status"></span>
+      </div>
+      <div id="us-fees-result" class="scroll" role="region" tabindex="0" aria-label="모의 매수·매도 수수료 비교" hidden>
+        <table><thead><tr><th>출처</th><th>매수 (USD)</th><th>매도 (USD)</th><th>왕복 합계 (USD)</th><th>원금 대비 왕복 비용 (bp)</th></tr></thead>
+          <tbody id="us-fee-rows"></tbody></table>
+      </div>
+    </div>
+  </template>
 </body>
 </html>

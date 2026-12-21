@@ -118,6 +118,15 @@
     return {symbols, risk, capacity, wait_ms};
   }
 
+  function presetForm(preset, currentRisk) {
+    if (!list(preset?.symbols) || !list(preset.risk) || !int(preset.capacity,1,20)) return null;
+    const existing = currentRisk.trim() ? currentRisk.trim().split(/[,\s]+/) : [];
+    if (!list(existing)) return null;
+    const risk = [...new Set([...existing,...preset.risk])];
+    if (preset.symbols.length > 20 || risk.length > preset.capacity) return null;
+    return {symbols:preset.symbols.join(', '),risk:risk.join(', '),capacity:preset.capacity};
+  }
+
   function command(s, action, form) {
     if (!s) return null;
     const message = {action, revision:s.revision};
@@ -161,7 +170,7 @@
   }
 
   if (typeof module !== 'undefined') {
-    module.exports = {options, command, validState, validReport, filteredBars, precise, connection, suggestion};
+    module.exports = {options, command, validState, validReport, filteredBars, precise, connection, suggestion, presetForm};
     return;
   }
 
@@ -186,6 +195,8 @@
 
   function controls() {
     const blocked = !current || finished || updating;
+    ui('preset').hidden = !current?.preset;
+    ui('preset').disabled = blocked || current.busy || !presetForm(current.preset,ui('risk').value);
     const pasting = current?.active === 'paste';
     ui('paste').textContent = pasting ? '입력 창 다시 보기' : '키 붙여넣기';
     ui('cancel-paste').hidden = !pasting;
@@ -520,7 +531,8 @@
       const next = conflict ? data.state : data;
       if ((!response.ok && !conflict) || !validState(next) || (run && !conflict && next.report?.run_id !== run))
         throw new Error('feed');
-      if (background && current && current.revision === next.revision && !next.busy && !current.busy) return;
+      if (background && current && current.revision === next.revision && !next.busy && !current.busy
+          && JSON.stringify(current.preset) === JSON.stringify(next.preset)) return;
       current = next;
       selected = !conflict && !next.busy ? run : '';
       drawControls(next);
@@ -602,6 +614,14 @@
     });
   }
   for (const key of ['symbols','risk','capacity','wait','scenario']) ui(key).addEventListener('input',controls);
+  ui('preset').addEventListener('click',() => {
+    const preset = presetForm(current?.preset,ui('risk').value);
+    if (!preset || updating || finished || current.busy) return;
+    if (!confirm('관심 목록을 ' + (preset.symbols || '빈 목록') + '으로 교체합니다. 기존 위험 감시는 유지됩니다.\n입력란에만 반영할까요?')) return;
+    for (const key of ['symbols','risk','capacity']) ui(key).value = preset[key];
+    controls();
+    ui('symbols').focus();
+  });
   ui('apply').addEventListener('click',() => {
     const next = suggestion(current?.report);
     if (updating || finished || current?.busy || !int(next,0,60000)) return;

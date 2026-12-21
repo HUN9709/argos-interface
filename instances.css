@@ -1,0 +1,50 @@
+#ix-work { margin:0; padding:0; border:none; min-width:0; }
+.ix-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.ix-tabs,.ix-actions,.ix-chips,.ix-check { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.ix-tabs { border-bottom:1px solid var(--line); margin:16px 0 10px; gap:18px; }
+.ix-tabs button { background:transparent; border:none; border-radius:0; border-bottom:3px solid transparent; margin-bottom:-1px; padding:10px 2px; color:var(--muted); }
+.ix-tabs button[aria-pressed=true] { color:var(--blue); border-bottom-color:currentColor; }
+.ix-tabs b { font:600 12px "Segoe UI",sans-serif; margin-right:5px; }
+.ix-tabs span,.ix-tag { font-size:12px; padding:3px 8px; border-radius:5px; background:#e8eff7; color:#344f6a; }
+.ix-tabs span { margin-left:5px; }
+.ix-tabs [aria-pressed=true] span { background:#deebff; color:#154fb4; }
+.ix-grid,.ix-pair,.ix-override { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.ix-grid { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); margin-top:16px; gap:17px; align-items:start; }
+.ix-lower { margin-top:17px; }
+.ix-grid > section,.ix-lower { min-width:0; }
+.ix-grid .ix-field { display:grid; gap:6px; min-width:0; margin-top:14px; grid-template-columns:minmax(0,1fr); font-weight:600; }
+.ix-stack { display:grid; gap:10px; max-height:620px; overflow:auto; margin-top:16px; padding:2px; }
+.ix-card,.ix-empty { border:1px solid var(--line); padding:16px; border-radius:10px; background:#fbfcfe; }
+.ix-empty { border-style:dashed; padding:34px 16px; text-align:center; }
+.ix-card .ix-tag { background:#e6f5f1; color:var(--mint); }
+.ix-actions,.ix-chips,.ix-stack details,#ix-work .scroll,#ix-results details,#ix-policy-meta { margin-top:12px; }
+.ix-actions button,.ix-chips button { min-height:32px; padding:5px 10px; font-size:12px; }
+.ix-actions button.ix-muted { margin-left:auto; color:var(--muted); background:transparent; border-color:transparent; }
+.ix-chips button,.ix-chips label { padding:5px 12px; border-radius:20px; border:1px solid var(--line); background:#f6f9fc; }
+.ix-chips label:has(:checked) { color:#1356b8; background:#eaf3ff; border-color:#bed8f8; }
+.ix-check { cursor:pointer; gap:6px; }
+.ix-check input { accent-color:var(--blue); margin:0; width:15px; height:15px; }
+.ix-list { list-style:none; padding:0; margin-top:10px; max-height:340px; overflow:auto; }
+.ix-list li,.ix-override { padding:10px 0; border-bottom:1px solid var(--line); }
+.ix-override { grid-template-columns:minmax(0,1fr) 82px minmax(0,1fr); align-items:center; }
+.ix-override label:not(:has(:checked)) { grid-column:1/-1; }
+#ix-work .ix-override select { font-size:13px; padding:7px; }
+#ix-work #ix-manual { width:min(100%,230px); }
+#ix-work small { color:var(--muted); font-weight:500; }
+#ix-work :is(td,th) { text-align:left; }
+#ix-work td:last-child,#ix-watch td:nth-child(2) { white-space:normal; min-width:170px; }
+#ix-watch td:nth-child(2) { max-width:350px; }
+#ix-work details summary { cursor:pointer; }
+#ix-theme-list .ops-note,#ix-recipe-list .ops-note { margin-top:5px; }
+#ix-error { scroll-margin-block:30px; }
+@media(max-width:860px) {
+  .ix-grid { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:570px) {
+  .ix-pair,.ix-override { grid-template-columns:minmax(0,1fr); gap:6px; }
+  .ix-tabs { gap:2px; justify-content:space-between; }
+  .ix-tabs b,.ix-tabs span { display:none; }
+  .ix-tabs button { font-size:12px; }
+  #ix-work section { padding:16px; }
+  .ix-grid .ix-field { margin-top:8px; }
+}

@@ -1,0 +1,229 @@
+<div class="title bar">
+  <h1>호가 연구</h1>
+  <span class="ops-sub">국내 주식의 체결과 호가를 함께 기록하고 같은 자료로 전략을 비교합니다.</span>
+  <span class="ops-badge">연구 전용 · 주문 잠금</span>
+  <button id="dp-reload">새로고침</button>
+</div>
+<div class="dp-tabs" role="group" aria-label="호가 연구 화면">
+  <button id="dp-tab-archive" aria-controls="dp-archive" aria-pressed="true"><b>01</b> 수집·기록</button>
+  <button id="dp-tab-storage" aria-controls="dp-storage" aria-pressed="false"><b>02</b> 저장 관리</button>
+  <button id="dp-tab-study" aria-controls="dp-study" aria-pressed="false"><b>03</b> 실험 설정</button>
+  <button id="dp-tab-result" aria-controls="dp-result" aria-pressed="false"><b>04</b> 분석·비교</button>
+</div>
+<div id="dp-progress" class="ops-banner" role="status" hidden>
+  <div><strong id="dp-activity"></strong><p id="dp-counts"></p></div>
+  <button id="dp-stop" class="ops-stop" disabled>중지 요청</button>
+</div>
+<p id="dp-message" class="ops-note" role="status"></p>
+<p id="dp-error" class="ops-error" role="alert" tabindex="-1"></p>
+<fieldset id="dp-work" disabled>
+  <legend class="dp-label">호가 수집과 분석</legend>
+  <div id="dp-archive">
+    <div class="dp-grid">
+      <section>
+        <div class="bar"><h2>체결·호가 수집</h2><span class="dp-badge" id="dp-method"></span></div>
+        <div class="dp-source" role="group" aria-label="수집 방법">
+          <button id="dp-src-demo" aria-pressed="true">합성 예제</button>
+          <button id="dp-src-stream" aria-pressed="false">키움 모의</button>
+          <button id="dp-src-import" aria-pressed="false">파일 반입</button>
+        </div>
+        <div id="dp-demo-form">
+          <strong class="dp-heading">005930 · 5거래일</strong>
+          <p class="ops-note">연구 과정을 익힐 수 있는 합성 체결·호가 자료입니다. 인증이나 외부 연결이 필요 없습니다.</p>
+          <div class="ops-controls"><button class="ops-primary" id="dp-demo">예제 생성</button></div>
+        </div>
+        <div id="dp-stream-form" hidden>
+          <label class="dp-field">종목 코드 · 최대 20개<input id="dp-symbols" autocomplete="off" maxlength="160" value="005930" placeholder="005930, 000660"></label>
+          <div class="bar"><button class="ops-link" id="dp-from-soi">관심 목록 불러오기</button><small>공백 또는 쉼표로 구분</small></div>
+          <label class="dp-field">수집 시간 (초)<input id="dp-seconds" type="number" min="10" max="23400" value="60" step="1"></label>
+          <p class="ops-note" id="dp-stream-detail"></p>
+          <label class="dp-check"><input type="checkbox" id="dp-consent">위 종목의 체결과 호가를 키움 모의 서버에서 수집합니다.</label>
+          <div class="ops-controls"><button class="ops-primary" id="dp-stream" disabled>모의 시세 수집 시작</button></div>
+        </div>
+        <div id="dp-import-form" hidden>
+          <label class="dp-field">자료 파일<input id="dp-file" type="file" accept=".json,.jsonl"></label>
+          <p class="ops-note">한 종목, 한 거래일의 체결·호가를 시각 순으로 정렬한 UTF-8 JSONL 파일을 선택하세요. 최대 4 MiB입니다.</p>
+          <p class="ops-note" id="dp-file-help">모의 계좌·인증값이 포함된 파일은 사용하지 마세요.</p>
+          <div class="ops-controls"><button class="ops-primary" id="dp-import" disabled>검사 후 반입</button></div>
+        </div>
+      </section>
+      <section>
+        <div class="bar"><h2>저장소 사용량</h2><button class="ops-link" id="dp-go-storage">저장 관리 →</button></div>
+        <div class="dp-space"><strong id="dp-used">—</strong><span id="dp-budget"></span></div>
+        <progress id="dp-meter" aria-label="저장 한도 대비 사용량" value="0" max="1"></progress>
+        <p class="ops-error" id="dp-capacity" role="status"></p>
+        <dl class="ops-list" id="dp-quota"></dl>
+      </section>
+    </div>
+    <section class="dp-lower">
+      <div class="bar"><h2>저장한 원본 <span id="dp-total" class="dp-badge"></span></h2>
+        <div class="ops-controls"><label for="dp-source">출처·종목</label><select id="dp-source"></select></div>
+      </div>
+      <p class="ops-note">같은 출처와 종목의 거래일을 선택하세요. 수동 보호를 해제해도 실험에서 사용한 원본은 자동 보호됩니다.</p>
+      <div class="scroll dp-archive-list">
+        <table aria-label="거래일별 원본">
+          <thead><tr><th><input id="dp-all" type="checkbox" aria-label="목록 전체 선택"></th><th>거래일과 구간 (KST)</th><th>출처</th><th>종목</th><th>체결</th><th>호가</th><th>단계와 간격</th><th>용량</th><th>보호</th><th>보관 상태</th></tr></thead>
+          <tbody id="dp-batches"></tbody>
+        </table>
+      </div>
+      <div class="ops-controls">
+        <strong class="dp-expand" id="dp-selected"></strong>
+        <button id="dp-pin">보호</button><button id="dp-unpin">보호 해제</button><button id="dp-go-study" class="ops-primary">실험 설정 →</button>
+      </div>
+      <p id="dp-selection-error" class="ops-error" role="status"></p>
+    </section>
+  </div>
+  <div id="dp-storage" hidden>
+    <div class="dp-grid">
+      <section>
+        <div class="bar"><h2>저장 정책</h2><span class="dp-badge">신규 수집에 적용</span></div>
+        <div class="dp-pair">
+          <label class="dp-field">저장 한도 (GB)<input id="dp-max_gb" type="number" min="1" max="5000"></label>
+          <label class="dp-field">최소 여유 공간 (GB)<input id="dp-free_gb" type="number" min="1" max="1000"></label>
+          <label class="dp-field">호가 단계<select id="dp-levels"><option value="1">1단계</option><option value="5">5단계</option><option value="10">10단계</option></select></label>
+          <label class="dp-field">호가 저장 간격<select id="dp-sample_ms"><option value="0">모든 변경</option><option value="100">100ms</option><option value="500">500ms</option><option value="1000">1초</option></select></label>
+          <label class="dp-field">압축 방식<select id="dp-codec"><option value="zstd">Zstandard</option><option value="none">압축 없음</option></select></label>
+          <label class="dp-field">한도 도달 시<select id="dp-on_full"><option value="warn">사전 경고 후 중지</option><option value="stop">중지</option><option value="oldest">오래된 자료부터 자동 정리</option></select></label>
+        </div>
+        <p id="dp-auto-note" class="ops-error" hidden>새 자료를 저장할 공간이 부족하면 보관 기한이 남은 미보호 기록도 오래된 순서로 삭제합니다. 보호 기록과 백업은 유지합니다.</p>
+        <h3 class="ops-rule">보관 기간 (일)</h3>
+        <div class="dp-three">
+          <label class="dp-field">호가<input id="dp-book_days" type="number" min="1" max="3650"></label>
+          <label class="dp-field">체결<input id="dp-tick_days" type="number" min="1" max="3650"></label>
+          <label class="dp-field">봉<input id="dp-bar_days" type="number" min="1" max="3650"></label>
+        </div>
+        <p class="ops-note">보관 기간은 1~3,650일입니다. 저장 한도는 원본·봉과 증분 백업 용량을 합쳐 적용합니다.</p>
+        <div class="ops-controls"><button class="ops-primary" id="dp-settings">정책 저장</button><button id="dp-revert">변경 취소</button></div>
+      </section>
+      <div>
+        <section>
+          <div class="bar"><h2>저장 위치</h2><button class="ops-link" id="dp-folder">폴더 선택</button></div>
+          <p id="dp-path"></p>
+          <p class="ops-error" id="dp-warning" role="status"></p>
+          <dl class="ops-list" id="dp-disk"></dl>
+          <div class="ops-controls"><button id="dp-backup">증분 백업</button><button id="dp-verify">무결성 검사</button></div>
+        </section>
+        <section class="dp-lower">
+          <h2>자동 정리 이력</h2>
+          <dl class="ops-list" id="dp-cleanup"></dl>
+        </section>
+        <section class="dp-lower">
+          <div class="bar"><h2>만료 자료 정리</h2><span id="dp-expired" class="dp-badge"></span></div>
+          <p class="ops-note">만료된 미보호 자료만 정리합니다. 실행 전 보호 상태와 보관 기간을 확인하세요.</p>
+          <div class="ops-controls"><button class="ops-stop" id="dp-prune">만료 자료 정리</button><button class="ops-link" id="dp-go-archive">보호 상태 확인 →</button></div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div id="dp-study" hidden>
+    <div class="dp-grid">
+      <section>
+        <div class="bar"><h2>관찰과 판단</h2><button class="ops-link" id="dp-defaults">기본값</button></div>
+        <label class="dp-field">실험 레시피<select id="dp-presets"></select></label>
+        <div class="dp-pair">
+          <label class="dp-field">차트 기준<select id="dp-bar">
+            <option value="second">초봉</option><option value="minute">분봉</option><option value="tick">틱봉</option>
+            <option value="volume">거래량봉</option><option value="value">거래대금봉</option><option value="range">가격 범위봉</option>
+          </select></label>
+          <label class="dp-field"><span id="dp-size-unit">봉 간격 (초)</span><input id="dp-size" type="number" step="1" min="1"></label>
+        </div>
+        <div id="dp-observation" class="dp-pair"></div>
+        <p class="ops-note">보조 시간봉을 끄려면 0을 입력하세요. 판단 간격과 실제 보유 시간은 별도로 적용합니다.</p>
+        <h3 class="ops-rule">가상 체결 조건</h3>
+        <div id="dp-execution" class="dp-pair"></div>
+        <p class="ops-note">1bp는 0.01%입니다. 1회 수량은 호가를 소진할 때의 예상 가격 충격 계산에도 사용합니다.</p>
+      </section>
+      <div>
+        <section>
+          <div class="bar"><h2>선택 자료</h2><button class="ops-link" id="dp-change-data">바꾸기 →</button></div>
+          <dl class="ops-list" id="dp-data"></dl>
+          <label class="dp-field">모델 비교<select id="dp-model">
+            <option value="rule">규칙 기반만</option><option value="replay">저장한 응답 재생 추가</option><option value="jev">Jev 추가 · 외부 유료 호출</option>
+          </select></label>
+          <div id="dp-replay-form" hidden>
+            <label class="dp-field">응답 배열 (JSON)<textarea id="dp-answers" rows="5" autocomplete="off" spellcheck="false" placeholder='[{"ts":1797811200000,"action":"HOLD","latency_ms":100}]'></textarea></label>
+            <p class="ops-note">시각은 UTC 기준 밀리초입니다. BUY, SELL, HOLD 응답을 최대 1,000건까지 사용합니다. 외부 요청은 없습니다.</p>
+          </div>
+          <div id="dp-jev-form" hidden>
+            <p class="ops-note">TypeSafe의 Jev에 시세 특징과 가상 보유 정보를 전송합니다. 실제 계좌 정보는 보내지 않습니다. 실행당 최대 10회이며 금액 상한은 없습니다. 응답이 없으면 보류합니다.</p>
+            <div class="ops-controls"><span class="dp-expand" id="dp-key-state"></span><button id="dp-key">키 등록</button><button class="ops-stop" id="dp-delete">키 삭제</button></div>
+            <label class="dp-check"><input type="checkbox" id="dp-jev-consent">이번 실험의 외부 전송과 유료 호출에 동의합니다.</label>
+          </div>
+          <div class="ops-controls"><button id="dp-analyze" class="ops-primary">실험 실행</button><span class="ops-sub" id="dp-analyze-note"></span></div>
+        </section>
+        <section class="dp-lower">
+          <h2>지난 실험</h2>
+          <div class="ops-controls"><select id="dp-runs" aria-label="지난 실험 선택"></select><button id="dp-show">열기</button></div>
+          <p class="ops-note">기존 결과를 조회하며 모델을 다시 호출하지 않습니다.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div id="dp-result" hidden>
+    <section class="dp-lower dp-empty" id="dp-empty">
+      <h2>아직 선택한 실험이 없습니다.</h2>
+      <p class="ops-note">저장한 자료로 실험하거나 지난 결과를 열면 호가와 전략별 성과를 볼 수 있습니다.</p>
+      <button class="ops-link" id="dp-go-run">실험 설정으로 이동 →</button>
+    </section>
+    <div id="dp-report" hidden>
+      <div class="bar dp-lower">
+        <div><h2 id="dp-heading"></h2><p id="dp-period" class="ops-note"></p></div>
+        <div class="ops-controls"><input id="dp-name" maxlength="32" placeholder="레시피 이름" autocomplete="off" aria-label="레시피 이름"><button id="dp-save" disabled>레시피 저장</button></div>
+      </div>
+      <div class="dp-grid">
+        <section>
+          <div class="bar"><h2>마감 차트</h2><span class="dp-badge" id="dp-chart-label"></span></div>
+          <div id="dp-chart"></div>
+          <div id="dp-chart-caption" class="bar ops-sub"></div>
+          <dl class="ops-list" id="dp-profile"></dl>
+        </section>
+        <section>
+          <div class="bar"><h2>마지막 호가</h2><span class="ops-sub" id="dp-asof"></span></div>
+          <div id="dp-ladder"></div>
+          <dl class="ops-list" id="dp-prices"></dl>
+        </section>
+      </div>
+      <div class="dp-grid">
+        <section>
+          <h2>수급과 유동성</h2>
+          <dl id="dp-flows" class="ops-list"></dl>
+          <p class="ops-note">잔량 불균형은 저장한 호가 단계 전체를 반영합니다. 체결강도는 매도 체결량이 0이면 표시되지 않습니다.</p>
+        </section>
+        <section>
+          <div class="bar"><h2>가격대별 체결량</h2><span class="ops-sub">마지막 거래일 상위 10개</span></div>
+          <div id="dp-volume"></div>
+        </section>
+      </div>
+      <section class="dp-lower">
+        <div class="bar"><h2>지정 조건의 모의 성과</h2><span class="dp-badge">규칙 기반 · 전체 구간</span></div>
+        <dl id="dp-summary" class="ops-metrics"></dl>
+        <p class="ops-note" id="dp-summary-reason"></p>
+        <p class="ops-note">매일 같은 원금으로 시작합니다. 거래 비용을 반영한 일별 손익의 합과 일평균 수익률을 표시합니다. 추가한 모델은 아래 비교표에서 확인하세요.</p>
+        <details><summary>적용한 설정</summary><dl class="ops-list" id="dp-settings-used"></dl></details>
+        <details><summary>마지막 거래일의 최근 규칙 판단</summary>
+          <div class="scroll">
+            <table aria-label="최근 규칙 판단">
+              <thead><tr><th>시각 (KST)</th><th>판단</th><th>가상 보유량</th><th>지연</th></tr></thead>
+              <tbody id="dp-history"></tbody>
+            </table>
+          </div>
+        </details>
+        <details id="dp-answer-panel" hidden><summary id="dp-call-count"></summary>
+          <label class="dp-field">재생용 응답<textarea readonly id="dp-output" rows="4" spellcheck="false"></textarea></label>
+          <div class="ops-controls"><button id="dp-copy">응답 복사</button><span class="ops-note" id="dp-copied" role="status"></span></div>
+        </details>
+      </section>
+      <section class="dp-lower">
+        <div class="bar"><h2>전략별 비교</h2><span id="dp-split" class="ops-sub"></span></div>
+        <p id="dp-reason" class="ops-note"></p>
+        <div class="scroll">
+          <table aria-label="전략별 탐색 구간 및 검증 구간 성과">
+            <thead><tr><th>전략</th><th>탐색 일평균</th><th>검증 일평균</th><th>검증 일중 낙폭</th><th>검증 체결</th><th>검증 회전율</th><th>검증 상태</th></tr></thead>
+            <tbody id="dp-compare"></tbody>
+          </table>
+        </div>
+        <p class="ops-note">수익률은 비용 반영 후 일평균입니다. 3거래일 이상이면 앞선 기간에서 후보를 고르고 이후 기간으로 검증합니다. 검증 결과로 후보를 다시 선정하지 않습니다.</p>
+      </section>
+    </div>
+  </div>
+</fieldset>

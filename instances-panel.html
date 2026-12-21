@@ -1,0 +1,129 @@
+<div class="title bar">
+  <h1>운용 레시피</h1>
+  <span class="ops-sub">저장 시세로 전략을 관찰하고 비교합니다.</span>
+  <span class="ops-badge">연구 전용 · 주문 잠금</span>
+  <button id="ix-reload">새로고침</button>
+</div>
+<div class="ix-tabs" role="group" aria-label="운용 레시피 단계">
+  <button id="ix-tab-themes" aria-controls="ix-themes" aria-pressed="true"><b>01</b> 테마·관심 종목 <span id="ix-count-themes">0</span></button>
+  <button id="ix-tab-recipes" aria-controls="ix-recipes" aria-pressed="false"><b>02</b> 레시피 <span id="ix-count-recipes">0</span></button>
+  <button id="ix-tab-runs" aria-controls="ix-runs" aria-pressed="false"><b>03</b> 관찰·비교 <span id="ix-count-runs">0</span></button>
+</div>
+<p id="ix-msg" class="ops-note" role="status"></p>
+<p id="ix-error" class="ops-error" role="alert" tabindex="-1"></p>
+<fieldset id="ix-work" disabled>
+  <legend class="ix-label">관찰 설정과 기록</legend>
+  <div id="ix-themes">
+    <div class="ix-grid">
+      <section>
+        <div class="bar"><h2 id="ix-creator">새 테마 만들기</h2><button id="ix-new" class="ops-link">입력 초기화</button></div>
+        <p class="ops-note">주제와 시장을 입력하면 로컬 종목 목록에서 후보를 찾습니다. 인증 정보나 계좌번호는 입력하지 마세요.</p>
+        <label class="ix-field">관심 주제
+          <input id="ix-text" placeholder="미국 양자컴퓨터 테마 만들어줘" autocomplete="off" maxlength="120">
+        </label>
+        <div id="ix-topics" class="ix-chips" aria-label="주제 예시"></div>
+        <div class="ix-pair">
+          <label class="ix-field">시장
+            <select id="ix-market"><option value="">문장에서 찾기</option><option value="KR">국내</option><option value="US">미국</option><option value="both">국내 + 미국</option></select>
+          </label>
+          <label class="ix-field">테마 이름 <input id="ix-theme-name" placeholder="생략하면 주제 사용" autocomplete="off" maxlength="32"></label>
+        </div>
+        <div class="ix-pair">
+          <label class="ix-field">직접 포함할 종목 <input id="ix-include" list="ix-catalog" placeholder="예: IONQ, QBTS" maxlength="400" autocomplete="off"></label>
+          <label class="ix-field">제외할 종목 <input id="ix-exclude" list="ix-catalog" placeholder="종목 코드, 쉼표로 구분" maxlength="400" autocomplete="off"></label>
+        </div>
+        <datalist id="ix-catalog"></datalist>
+        <div class="ops-controls">
+          <button id="ix-preview" class="ops-primary">후보 미리 보기</button>
+          <button id="ix-suggest" aria-describedby="ix-model-info">로컬 AI로 후보 보완</button>
+          <button class="ops-link" data-go="memory">채팅·기억 →</button>
+        </div>
+        <p class="ops-note" id="ix-model-info">AI 보완은 이 PC의 Ollama에 qwen3:4b가 설치된 경우에만 사용합니다.</p>
+        <div id="ix-draft" class="ops-rule" hidden>
+          <div class="bar"><h3 id="ix-draft-title">테마 초안</h3><span class="ops-badge" id="ix-delta"></span></div>
+          <p id="ix-impact" class="ops-note"></p>
+          <ul id="ix-members" class="ix-list"></ul>
+          <p id="ix-held" class="ops-note warn"></p>
+          <div class="ops-controls">
+            <button id="ix-save">테마만 저장</button>
+            <button id="ix-apply" class="ops-primary">저장하고 SOI 반영</button>
+          </div>
+        </div>
+      </section>
+      <section>
+        <div class="bar"><h2>저장한 테마</h2><label class="ix-check"><input type="checkbox" id="ix-old-themes">이전 버전 표시</label></div>
+        <div id="ix-theme-list" class="ix-stack"></div>
+      </section>
+    </div>
+    <section class="ix-lower">
+      <div class="bar"><h2>관심 종목 <small>SOI</small></h2><span id="ix-usage" class="ops-sub"></span></div>
+      <p class="ops-note">여러 테마가 같은 종목을 공유합니다. 필수 감시를 먼저 배정하고 한도를 넘으면 대기합니다. 배정만으로 시세 수신이 시작되지는 않습니다.</p>
+      <div class="ops-controls"><input id="ix-manual" aria-label="직접 관심 등록할 종목" placeholder="종목 코드" autocomplete="off" list="ix-catalog" maxlength="12"><button id="ix-add">직접 등록</button></div>
+      <div class="scroll" tabindex="0" role="region" aria-label="관심 등록 사유">
+        <table><thead><tr><th>종목</th><th>등록 사유</th><th>수집 계획</th><th>최근 자료 (한국 시각)</th><th>직접 등록</th></tr></thead><tbody id="ix-watch"></tbody></table>
+      </div>
+      <div class="ops-controls">
+        <button id="ix-sync-KR">국내 수집 목록 저장</button>
+        <button class="ops-link" data-go="feed">시세 수집 →</button>
+        <button id="ix-sync-US">미국 수집 목록 저장</button>
+        <button class="ops-link" data-go="settings">연결 설정 →</button>
+      </div>
+    </section>
+  </div>
+  <div id="ix-recipes" hidden>
+    <div class="ix-grid">
+      <section>
+        <div class="bar"><h2 id="ix-editor">새 레시피</h2><button class="ops-link" id="ix-reset">입력 초기화</button></div>
+        <p class="ops-note">테마 버전과 판단 방식을 고정합니다. 기존 관찰에는 새 버전이 자동으로 적용되지 않습니다.</p>
+        <div class="ix-pair">
+          <label class="ix-field">레시피 이름<input id="ix-name" maxlength="32" placeholder="예: 양자컴퓨터 5분" autocomplete="off"></label>
+          <label class="ix-field">테마 버전<select id="ix-theme"></select></label>
+        </div>
+        <div class="ix-pair">
+          <label class="ix-field">관찰 시장<select id="ix-region"></select></label>
+          <label class="ix-field">기본 주기<select id="ix-interval"></select></label>
+        </div>
+        <label class="ix-field">기본 판단 정책<select id="ix-policy"></select></label>
+        <p class="ops-note">기본 규칙은 모든 주기에 적용됩니다. 검증된 국내 Q학습 정책은 5분봉에서 선택하세요. <button class="ops-link" data-go="studio">학습 실험실 →</button></p>
+        <details id="ix-policy-meta"><summary>학습 방법과 모델 정보</summary><dl class="ops-list" id="ix-meta"></dl></details>
+        <div class="bar ops-rule"><h3>종목별 설정</h3><span id="ix-target-count" class="ops-sub"></span></div>
+        <p class="ops-note">개별 설정을 켜면 해당 종목에만 다른 주기와 정책을 사용합니다.</p>
+        <div id="ix-overrides"></div>
+        <div class="ops-controls"><button class="ops-primary" id="ix-recipe-save">레시피 저장</button><button id="ix-create-theme" class="ops-link">테마 만들기 →</button></div>
+      </section>
+      <section>
+        <div class="bar"><h2>저장한 레시피</h2><label class="ix-check"><input type="checkbox" id="ix-old-recipes">이전 버전 표시</label></div>
+        <div id="ix-recipe-list" class="ix-stack"></div>
+      </section>
+    </div>
+  </div>
+  <div id="ix-runs" hidden>
+    <div class="ix-grid">
+      <section>
+        <div class="bar"><h2>관찰 인스턴스 만들기</h2><button class="ops-link" id="ix-create-recipe">레시피 만들기 →</button></div>
+        <div class="ix-pair">
+          <label class="ix-field">레시피 버전<select id="ix-recipe"></select></label>
+          <label class="ix-field">연결할 계좌<select id="ix-account"></select></label>
+        </div>
+        <p id="ix-availability" class="ops-note"></p>
+        <div class="bar ops-rule"><h3>이 계좌에서 볼 종목</h3><button class="ops-link" id="ix-all">전체 선택</button></div>
+        <div id="ix-symbols" class="ix-chips"></div>
+        <div class="ix-pair">
+          <label class="ix-field"><span id="ix-unit">연구 원금</span><input id="ix-capital" type="number" min="100" max="1000000000" step="1" required></label>
+          <label class="ix-field">왕복 거래 비용 (bp)<input id="ix-cost" type="number" min="0" max="1000" step="1" required></label>
+        </div>
+        <p class="ops-note">원금은 선택한 종목에 균등 배분합니다. 1bp는 0.01%입니다. 실제 계좌의 현금과 잔고는 변하지 않습니다.</p>
+        <div class="ops-controls"><button class="ops-primary" id="ix-start">관찰 시작</button><span id="ix-split" class="ops-sub"></span></div>
+      </section>
+      <section>
+        <div class="bar"><h2>계좌별 관찰</h2><span id="ix-summary" class="ops-sub"></span></div>
+        <div id="ix-run-list" class="ix-stack"></div>
+      </section>
+    </div>
+    <section class="ix-lower">
+      <div class="bar"><h2>판단 결과 비교</h2><span class="ops-badge">독립 연구 원장</span></div>
+      <p class="ops-note">저장된 분봉만 재생합니다. 시세 출처·시점·비용이 다르면 수익률을 직접 비교하기 어렵습니다. 실제 주문은 전송하지 않습니다. 계좌 보유는 조회 시점의 수량이며 미확인 값은 —로 표시합니다.</p>
+      <div id="ix-results"></div>
+    </section>
+  </div>
+</fieldset>

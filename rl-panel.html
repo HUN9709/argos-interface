@@ -1,0 +1,158 @@
+<div class="title bar">
+  <h1>강화학습 비교</h1>
+  <span class="ops-sub">같은 시세와 비용으로 PPO와 Recurrent PPO를 기준 전략과 비교합니다.</span>
+  <span class="ops-badge">로컬 연구 · 주문 잠금</span>
+  <button id="pq-refresh">새로고침</button>
+</div>
+<div class="pq-tabs" role="group" aria-label="강화학습 실험 화면">
+  <button id="pq-tab-work" aria-pressed="true" aria-controls="pq-work">실험 관리</button>
+  <button id="pq-tab-results" aria-pressed="false" aria-controls="pq-results">성과 비교 <span id="pq-count">0</span></button>
+  <span class="ops-sub" id="pq-updated"></span>
+</div>
+<p class="ops-error" id="pq-error" role="alert" tabindex="-1"></p>
+<p class="ops-note" id="pq-message" role="status"></p>
+<div id="pq-work">
+  <p class="ops-error" id="pq-unavailable"></p>
+  <div class="pq-layout">
+    <section>
+      <div class="bar"><h2>새 실험</h2><button id="pq-reset" class="ops-link" disabled>기본값</button></div>
+      <fieldset id="pq-form" disabled>
+        <legend>학습과 검증 조건</legend>
+        <label class="pq-field">시세 자료
+          <select id="pq-source">
+            <option value="demo">합성 예제</option>
+            <option value="history">저장된 과거 시세</option>
+          </select>
+        </label>
+        <div id="pq-history" hidden>
+          <label class="pq-field">공개된 평가 자료<select id="pq-dataset"></select></label>
+          <label class="pq-field">종목<select id="pq-symbol"></select></label>
+        </div>
+        <p id="pq-data-note" class="ops-note"></p>
+        <div class="pq-pair">
+          <label class="pq-field">학습 정책<select id="pq-model">
+            <option value="both">두 정책 비교</option>
+            <option value="ppo">PPO</option>
+            <option value="recurrent">Recurrent PPO</option>
+          </select></label>
+          <label class="pq-field">정책 신경망 폭<select id="pq-width" aria-describedby="pq-width-note">
+            <option value="32">32 · 기본</option>
+            <option value="128">128</option>
+            <option value="256">256</option>
+          </select></label>
+          <p class="ops-note pq-wide" id="pq-width-note">폭은 PPO의 은닉층과 Recurrent PPO의 LSTM이 사용하는 단위 수입니다. 폭을 늘리면 매개변수와 연산량이 늘어납니다. Kronos 크기는 별도로 선택합니다.</p>
+          <label class="pq-field">Kronos 예측 특성<select id="pq-kronos">
+            <option value="off">사용 안 함</option>
+            <option value="small">Small</option>
+            <option value="base">Base</option>
+          </select></label>
+          <label class="pq-field">연산 장치<select id="pq-device">
+            <option value="cpu">CPU</option>
+            <option value="cuda">GPU · CUDA</option>
+          </select></label>
+          <label class="pq-field">학습 반복 횟수<input type="number" id="pq-epochs" min="1" max="100" step="1"></label>
+          <label class="pq-field">무작위 시드<input type="number" id="pq-seed" min="1" max="999999" step="1"></label>
+          <label class="pq-field pq-wide">판단 간격<select id="pq-interval">
+            <option value="1">1분</option><option value="5">5분</option><option value="15">15분</option>
+          </select></label>
+        </div>
+        <p class="ops-note" id="pq-hint">PPO는 CPU에서 학습합니다. Recurrent PPO와 Kronos에 선택한 장치를 사용합니다.</p>
+        <details id="pq-cost">
+          <summary>거래 가정 <span id="pq-cost-summary"></span></summary>
+          <label class="pq-field">일별 원금 (원)<input id="pq-capital" type="number" min="100000" max="1000000000" step="1"></label>
+          <div class="pq-pair">
+            <label class="pq-field">왕복 비용 (bp)<input id="pq-cost_bps" type="number" min="0" max="500" step="1"></label>
+            <label class="pq-field">편도 슬리피지 (bp)<input id="pq-slip_bps" type="number" min="0" max="200" step="1"></label>
+          </div>
+          <p class="ops-note">1bp는 0.01%입니다. 최대 목표 비중은 50%이며 다음 봉 시가와 거래량의 1% 한도로 체결을 모의합니다.</p>
+        </details>
+        <details id="pq-budget">
+          <summary>학습 자원 <span id="pq-budget-summary"></span></summary>
+          <div class="pq-limits">
+            <label class="pq-field">CPU 스레드<input id="pq-threads" type="number" min="1" max="16" step="1"></label>
+            <label class="pq-field">RAM (GiB)<input id="pq-ram_gb" type="number" min="2" max="64" step="1"></label>
+            <label class="pq-field">VRAM (GiB)<input id="pq-vram_gb" type="number" min="1" max="24" step="1"></label>
+          </div>
+          <p class="ops-note" id="pq-hardware"></p>
+        </details>
+        <label class="pq-check"><input id="pq-idle_only" type="checkbox">다른 시세·연구 작업이 끝나면 학습</label>
+        <p id="pq-issue" class="ops-error" role="status"></p>
+        <button id="pq-submit" class="ops-primary" disabled>학습 대기열에 추가</button>
+      </fieldset>
+    </section>
+    <div>
+      <section>
+        <div class="bar"><h2>자원 사용량</h2><span id="pq-ready" class="pq-tag">확인 중</span></div>
+        <div id="pq-device-name" class="ops-note"></div>
+        <div class="pq-gauges" id="pq-gauges"></div>
+        <dl class="pq-usage" id="pq-usage"></dl>
+        <p class="ops-note">GPU 사용률은 그래픽카드 전체 기준입니다. CPU와 메모리는 학습 작업 기준이며, 측정할 수 없는 값은 ‘—’로 표시합니다.</p>
+      </section>
+      <section class="pq-below">
+        <div class="bar"><h2>학습 작업</h2><span id="pq-running" class="ops-sub"></span></div>
+        <div class="pq-filters" role="group" aria-label="작업 상태 필터">
+          <button id="pq-filter-all" aria-pressed="true">전체</button>
+          <button id="pq-filter-active" aria-pressed="false">진행·대기</button>
+          <button id="pq-filter-failed" aria-pressed="false">실패·취소</button>
+        </div>
+        <p class="ops-error" id="pq-blocked"></p>
+        <ol id="pq-jobs" aria-label="작업 목록"></ol>
+        <p id="pq-empty" class="ops-note"></p>
+      </section>
+    </div>
+  </div>
+</div>
+<div id="pq-results" hidden>
+  <section class="pq-empty-report" id="pq-no-report">
+    <h2>아직 완료된 실험이 없습니다</h2>
+    <p class="ops-note">실험을 마치면 검증 기간의 성과와 비용, 낙폭을 확인할 수 있습니다.</p>
+    <button id="pq-create" class="ops-primary">실험 관리로 이동</button>
+  </section>
+  <div id="pq-report" hidden>
+    <section>
+      <div class="bar"><h2>저장된 실험</h2><button id="pq-export" disabled>결과 JSON 저장</button></div>
+      <div class="pq-pair">
+        <label class="pq-field">분석할 실험<select id="pq-primary"></select></label>
+        <label class="pq-field">동일 조건 비교<select id="pq-secondary"></select></label>
+      </div>
+      <p id="pq-match" class="ops-note"></p>
+      <dl id="pq-facts" class="pq-facts"></dl>
+      <ul id="pq-warnings" class="ops-error" hidden></ul>
+    </section>
+    <section class="pq-below">
+      <div class="bar"><h2>비용 차감 성과</h2><span class="ops-badge">검증 구간</span></div>
+      <div class="scroll" role="region" tabindex="0" aria-label="정책별 검증 성과">
+        <table>
+          <thead><tr><th>전략</th><th>일평균 수익률</th><th>보유 대비</th><th>최악 일중 낙폭</th><th>합산 손익</th><th>합산 비용</th><th>일평균 회전율</th><th>평균 투자 비중</th><th>체결</th><th>미체결·부분 체결</th></tr></thead>
+          <tbody id="pq-table"></tbody>
+        </table>
+      </div>
+      <p class="ops-note pq-scroll-note">표를 좌우로 밀면 비용·회전율·체결 횟수도 확인할 수 있습니다.</p>
+      <p class="ops-note">매일 같은 원금으로 시작합니다. 보유 대비는 같은 날의 일평균 수익률 차이입니다. 체결이 없는 학습 정책은 무거래로 표시하고 성과 판단을 보류합니다.</p>
+      <details>
+        <summary>체결과 비용 계산 방식</summary>
+        <p class="ops-note">확정 봉의 종가를 보고 원금의 50%에 해당하는 매수 수량을 계산합니다. 체결 가격은 다음 봉 시가로 가정하고 수량은 거래량의 1%로 제한합니다. 왕복 비용을 매수와 매도에 나누고 매번 편도 슬리피지를 적용합니다. 마지막 봉에 남은 주식은 예상 매도 비용을 차감해 평가하며 가상의 청산을 체결 횟수에 더하지 않습니다.</p>
+      </details>
+    </section>
+    <section class="pq-below">
+      <div class="bar"><h2>보유 대비 초과 수익</h2><span class="ops-sub">일평균 · %p</span></div>
+      <div id="pq-bands"></div>
+      <p class="ops-note">점은 평균, 선은 거래일 순서를 고려한 블록 부트스트랩 95% 신뢰구간입니다. 선이 0을 지나면 우위를 단정하기 어렵습니다. 표본이 부족하면 구간을 표시하지 않습니다.</p>
+    </section>
+    <section class="pq-below">
+      <div class="bar"><h2>거래일별 수익률</h2><select id="pq-strategy" aria-label="거래일별 전략"></select></div>
+      <div id="pq-chart"></div>
+      <div id="pq-legend" class="pq-legend"></div>
+      <details>
+        <summary>일별 수익률과 손익</summary>
+        <div class="scroll" role="region" tabindex="0" aria-label="일별 성과">
+          <table><thead id="pq-days-head"></thead><tbody id="pq-days"></tbody></table>
+        </div>
+      </details>
+    </section>
+    <section class="pq-below">
+      <div class="bar"><h2>재현 정보</h2><span class="ops-sub">저장한 값만 표시</span></div>
+      <div id="pq-details"></div>
+    </section>
+  </div>
+</div>

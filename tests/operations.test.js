@@ -20,11 +20,11 @@ const report = {run_id,source,started,complete:true,evaluation,assessment:{reaso
 const state = {revision:3,order_enabled:false,lock_reason:'차단',message:'',error:'',events:[],
   active:'idle',busy:false,recent:[{run_id,source,started}],report};
 
-test('Six keyboard-accessible groups resolve all fourteen screens with one default dashboard', () => {
+test('Six keyboard-accessible groups resolve all seventeen screens with one default dashboard', () => {
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]);
   assert.equal(new Set(ids).size,ids.length);
   const tabs = [...html.matchAll(/id="show-(\w+)" aria-pressed="(\w+)" aria-controls="([^"]+)"/g)];
-  assert.equal(tabs.length,14);
+  assert.equal(tabs.length,17);
   assert.deepEqual(tabs.filter(m => m[2] === 'true').map(m=>m[1]),['dashboard']);
   const sections = html.split('<nav class="screens"')[1].split('</nav>')[0];
   assert.deepEqual([...sections.matchAll(/role="group" aria-label="([^"]+)"/g)].map(m=>m[1]),
@@ -34,7 +34,7 @@ test('Six keyboard-accessible groups resolve all fourteen screens with one defau
     assert.equal(tab[3],tab[1]+'-view');
     assert.equal(html.includes('id="' + tab[3] + '" hidden'),tab[1] !== 'dashboard');
   }
-  for (const key of ['NEWSROOM','STUDIO','EXTRA_HEAD'])
+  for (const key of ['NEWSROOM','STUDIO','INSTANCES','DEPTH','RL','EXTRA_HEAD'])
     assert.equal(html.split('<!--ARGOS_' + key + '-->').length,2);
   for (const [,target] of html.matchAll(/data-go="(\w+)"/g)) assert.ok(ids.includes('show-' + target));
 });

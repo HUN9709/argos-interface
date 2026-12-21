@@ -96,6 +96,9 @@
     ui('change').textContent = !editing ? '' : !validSettings(p) ? '숫자 범위와 압축 목표가 시작 비율보다 낮은지 확인하세요.'
       : '변경한 설정을 먼저 적용하세요.';
     const invalid = !!ui('text').value && !allowedInput(ui('text').value);
+    const topic = !ui('text').value && current?.draft?.topic;
+    ui('theme').disabled = blocked || editing || invalid || ui('text').value.trim().length > 120;
+    ui('theme').textContent = (topic ? topic + ' 주제로' : ui('text').value ? '입력한 문장으로' : '운용 레시피에서') + ' 테마 만들기 →';
     ui('text').setAttribute('aria-invalid',String(invalid));
     ui('input-info').textContent = invalid ? '인증값 없이 한글과 문장 부호만 입력하세요.' : '';
     ui('text').setCustomValidity(ui('input-info').textContent);
@@ -262,6 +265,10 @@
     ui('notice').textContent = 'Argos.exe를 실행하면 사용할 수 있습니다.';
     return;
   }
+  ui('theme').addEventListener('click',() => {
+    const text = ui('text').value.trim() || current?.draft?.topic || '';
+    document.dispatchEvent(new CustomEvent('argos-theme',{detail:text}));
+  });
   ui('text').addEventListener('input',controls);
   ui('text').addEventListener('keydown',event => {
     if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
