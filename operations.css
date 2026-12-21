@@ -150,6 +150,22 @@ main table th{font-weight:600}
 #dash-workers{margin-bottom:9px}
 #settings-view .feed-ok{background:#e5f6f2;color:var(--mint)}
 #obs-history{max-width:min(100%,360px)}
+.ops .mock54-panel{padding-block:14px}
+#dashboard-view .title #dash-mock54{margin-left:auto}
+.mock54-balance-head{margin-top:16px}
+#mock54-balance{padding:15px;border-radius:10px;background:#f0f6ff;
+  grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr))}
+#mock54-balance dd{font-size:16px;font-variant-numeric:tabular-nums}
+#mock54-balance div:last-child dd{font-size:14px}
+#mock54-banner{background:#fff1d6;border:1px solid #e9bd72;border-left:5px solid #ba570a;color:#763806;
+  border-radius:10px;margin-top:16px;padding:14px 18px;line-height:1.65;font-size:13px;overflow-wrap:anywhere}
+#mock54-banner strong{display:block;font-size:15px;margin-bottom:4px}
+#mock54-banner p+p{margin-top:5px}
+.ops #mock54 summary{font-size:15px;color:var(--ink);line-height:1.8}
+#mock54 .ops-badge{margin-left:6px;background:#eaf1ff;color:#264c9e;padding-block:1px}
+#mock54 .ops-columns{margin-top:14px}
+#mock54 .ops-list{margin-top:0}
+#mock54-orders td:last-child:not(.placeholder){white-space:pre;font:12px/1.65 ui-monospace,monospace}
 .ops-chart-row{margin-top:21px;align-items:start}
 #obs-chart{display:block;width:100%;height:213px;margin-top:12px;overflow:visible}
 #obs-chart text{fill:var(--muted);font-size:11px}

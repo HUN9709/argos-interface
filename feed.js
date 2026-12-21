@@ -499,6 +499,8 @@
 
   async function request(body = null, run = '', background = false) {
     if (finished || updating || (background && pending)) return;
+    if (['paste','register','delete'].includes(body?.action))
+      document.dispatchEvent?.(new CustomEvent('argos:mock54-key-change'));
     const tag = pending = {};
     if (!background) {
       updating = true;

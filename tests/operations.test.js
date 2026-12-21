@@ -4,7 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
-const {validState, validReport, command, bySymbol, ms, won, allocation, series} = require('../operations.js');
+const {runInNewContext} = require('node:vm');
+const {validState, validReport, command, bySymbol, ms, won, allocation, series, mock54View} = require('../operations.js');
 
 const html = readFileSync(join(__dirname,'..','index.html'),'utf8');
 const run_id = 'a'.repeat(32);
@@ -134,6 +135,253 @@ test('Stop remains available when busy and no other command is admitted', () => 
     assert.deepEqual(command(busy,'stop'),{action:'stop',revision:3});
     for (const action of ['demo','rehearse','kiwoom_fixture','inspect','verify']) assert.equal(command(busy,action,'normal'),null);
   }
+});
+
+const mockOrder = {operation:'submit',status:'filled',qty:1,price:178000,filled:1,
+  decision_id:'a'.repeat(32),request_id:'b'.repeat(32),order_id:'****1234',fill_id:'****5678'};
+const mockLedger = {environment:'kiwoom-mock',locked:true,status:'matched',account:'default',
+  strategy:'price-volume.5m.v1',symbol:'005930',reason:'주문과 체결이 일치합니다.',
+  updated:started,last_ok:started,expires_at:started,max_qty:2,max_price:200000,max_total:400000,
+  reserved:0,fees:null,held:1,filled:1,available:300000,orders:[mockOrder]};
+
+test('Mock account reconciliation is a separate read-only panel with no trading controls', () => {
+  const section = html.split('id="observation-view"')[1].split('</main>')[0].split('id="mock54"')[1].split('</details>')[0];
+  assert.match(section,/조회 전용/);
+  assert.match(section,/id="mock54-refresh".*disabled>키움 잔고 새로고침/);
+  assert.equal(section.match(/<button/g).length,1);
+  assert.doesNotMatch(section,/<form|<input|data-action|data-go/);
+  assert.equal(command(state,'mock54','normal'),null);
+  const view = mock54View(mockLedger);
+  assert.equal(view.warn,false);
+  assert.match(view.message,/대조 일치/);
+  assert.deepEqual(view.rows[0].slice(0,9),[null,'매수','체결','1주','178,000원','1주','—','****1234','****5678']);
+  const matched = mock54View({...mockLedger,orders:[
+    {...mockOrder,execution:177000,sent_at:started},
+    {...mockOrder,operation:'submit',status:'amended',filled:0},
+    {...mockOrder,operation:'amend',status:'cancelled',filled:0},
+    {...mockOrder,operation:'cancel',status:'accepted',price:0,filled:0}
+  ]});
+  assert.equal(matched.rows[0][0],started);
+  assert.equal(matched.rows[0][6],'177,000원');
+  assert.equal(matched.rows[3][2],'접수');
+  assert.deepEqual(Object.fromEntries(view.metrics),
+    {'총 체결':'1주','보유':'1주','주문 가능액':'300,000원','예약금':'0원','비용':'—'});
+  assert.equal(Object.fromEntries(view.limits)['총 한도'],'400,000원');
+});
+
+test('Empty, stopped, blocked, pending and unknown broker reports remain distinct', () => {
+  assert.equal(mock54View({...mockLedger,status:'empty',orders:[],filled:0,updated:null,last_ok:null}).empty,true);
+  assert.equal(mock54View({...mockLedger,status:'empty'}),null);
+  assert.match(mock54View({...mockLedger,status:'blocked'}).message,/신규 주문 차단/);
+  for (const status of ['watching','stopped','partial','pending']) {
+    assert.equal(mock54View({...mockLedger,status}).empty,false);
+  }
+  const result = mock54View({...mockLedger,status:'pending',orders:[
+    {...mockOrder,operation:'amend',status:'amended',filled:0},
+    {...mockOrder,operation:'cancel',status:'unknown',filled:0,price:0}
+  ]});
+  assert.equal(result.warn,true);
+  assert.deepEqual(result.rows[1].slice(1,5),['취소','미확인','1주','—']);
+});
+
+test('Mock receipts never expose raw order IDs, private fields or untrusted prose', () => {
+  const view = mock54View({...mockLedger,reason:'API secret 12345678',credential:'private-token',
+    orders:[{...mockOrder,order_id:'123456789',fill_id:'**12345678'}]});
+  assert.deepEqual(view.rows[0].slice(7,9),['—','—']);
+  assert.doesNotMatch(JSON.stringify(view),/12345678|private-token|secret/);
+});
+
+test('Mock display refuses an unlocked endpoint, unrelated profile, or malformed quantities', () => {
+  for (const values of [null,{environment:'live'},{locked:false},{account:'12345678'},{symbol:'000660'},
+    {strategy:'other'},{status:'constructor'},{updated:'today'},{fees:-1},{available:'0'},{orders:[null]},
+    {orders:[]},{orders:[{...mockOrder,status:'unknown'}]},{orders:[{...mockOrder,status:'pending'}]},
+    {orders:[{...mockOrder,qty:2}]},{orders:[{...mockOrder,operation:'sell'}]},
+    {orders:[{...mockOrder,filled:2}]},{orders:[{...mockOrder,execution:190000}]},
+    {orders:[{...mockOrder,sent_at:'today'}]},{orders:[{...mockOrder,request_id:'unknown'}]}]) {
+    assert.equal(mock54View(values && {...mockLedger,...values}),null);
+  }
+});
+
+const balanceSnapshot = {...mockLedger,deposit:123456,cash:0,sellable:1,balance_at:started,
+  balance_busy:false,balance_error:false};
+
+test('Broker snapshot separates deposit, D+2, buying power and per-symbol position from local balances', () => {
+  const view = mock54View({...balanceSnapshot,status:'empty',orders:[],filled:0});
+  assert.equal(view.empty,true);
+  assert.deepEqual(Object.fromEntries(view.balance.metrics),
+    {'현재 예수금':'123,456원','D+2 추정예수금':'0원','주문 가능액':'300,000원','005930 보유':'1주','005930 매도 가능':'1주'});
+  assert.equal(view.balance.at,started);
+  assert.equal(mock54View({...balanceSnapshot,cash:-400}).balance.metrics[1][1],'-400원');
+  assert.equal(mock54View({...balanceSnapshot,deposit:null}).balance.metrics[0][1],'—');
+  for (const invalid of [{balance_error:'false'},{balance_busy:null},{balance_at:'today'},{deposit:'100'},{sellable:-1}])
+    assert.equal(mock54View({...balanceSnapshot,...invalid}).balance,null);
+  assert.equal(mock54View(mockLedger).balance,null);
+});
+
+function mockBrowser() {
+  const calls = [], nodes = {};
+  const get = id => nodes[id] ??= {
+    click() {}, // opening the initial dashboard is outside this probe
+    addEventListener(name,fn) { this['on' + name] = fn; },
+    append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = items; }
+  };
+  const document = {addEventListener(name,fn) { this['on' + name] = fn; },querySelectorAll:() => [],hidden:false,
+    createElementNS:() => ({setAttribute(){}})};
+  const response = {ok:true,status:200,json:async () => mockLedger};
+  runInNewContext(readFileSync(join(__dirname,'..','operations.js'),'utf8'),{
+    token:'session',finished:false,location:{protocol:'http:',hash:''},document,get,
+    state:{cash:250,equity:1000,assets:[{name:'삼성전자',held:1,price:750}],open_orders:[]},
+    number:String,percent:n => n * 100 + '%',
+    clock:new Intl.DateTimeFormat('ko-KR'),AbortSignal,ResizeObserver:class {observe(){}},setInterval(){},
+    element:() => ({append(){}}),drawRows:(id,rows) => get(id).replaceChildren(...rows),
+    async fetch(url,options) {
+      calls.push({url,options});
+      return response;
+    }
+  });
+  return {get,calls,document,response,panel:get('mock54'),refresh:get('mock54-refresh')};
+}
+
+test('Updating paper asset allocation leaves the broker balance intact', async () => {
+  const {get,document,panel,response} = mockBrowser();
+  get('system-view').hidden = true;
+  panel.open = true;
+  response.json = async () => balanceSnapshot;
+  await panel.ontoggle();
+  const prior = get('mock54-balance').children;
+  document['onargos:paper']();
+  assert.equal(get('dash-ratio').textContent,'25%');
+  assert.equal(get('dash-shares').children.length,2);
+  assert.equal(get('mock54-balance').children,prior);
+});
+
+test('The account state controls which values and orders are visible after key replacement', async () => {
+  const {get,panel,response,refresh,calls} = mockBrowser();
+  panel.open = true;
+  panel.dataset = {mode:'default'};
+  for (const account_state of ['verified','unverified','switched']) {
+    response.json = async () => ({...balanceSnapshot,account_state});
+    await panel.ontoggle();
+    assert.equal(refresh.disabled,false);
+    assert.equal(get('mock54-orders').children.length,account_state === 'verified' ? 1 : 0);
+    assert.equal(get('mock54-balance').children.length,account_state === 'unverified' ? 0 : 6);
+  }
+  assert.match(get('mock54-status').textContent,/이전 계좌/);
+  assert.equal(calls.every(c => c.options.method === 'GET'),true);
+  assert.equal(mock54View({...balanceSnapshot,account_state:'other'}),null);
+});
+
+test('A stale fetch cannot restore a previous account after a key change or a closed panel', async () => {
+  const {get,document,panel,response,refresh} = mockBrowser();
+  panel.open = true;
+  panel.dataset = {mode:'default'};
+  response.json = async () => balanceSnapshot;
+  await panel.ontoggle();
+  let release;
+  const old = new Promise(resolve => { release = resolve; });
+  response.json = () => old;
+  const pending = panel.ontoggle();
+  await Promise.resolve();
+  document['onargos:mock54-key-change']();
+  assert.equal(get('mock54-orders').children.length,0);
+  assert.equal(get('mock54-balance').children.length,0);
+  assert.equal(refresh.disabled,true);
+  response.json = async () => ({...balanceSnapshot,account_state:'unverified'});
+  await panel.ontoggle();
+  release(balanceSnapshot);
+  await pending;
+  assert.equal(get('mock54-orders').children.length,0);
+  assert.equal(get('mock54-balance').children.length,0);
+  assert.equal(refresh.disabled,false);
+  response.json = async () => balanceSnapshot;
+  await panel.ontoggle();
+  panel.open = false;
+  await panel.ontoggle();
+  assert.equal(get('mock54-orders').children.length,0);
+  assert.equal(get('mock54-balance').children.length,0);
+});
+
+test('Only an expanded visible panel reads the local ledger and failed reads clear old totals', async () => {
+  const {get,calls,document,response,panel,refresh} = mockBrowser();
+  await panel.ontoggle();
+  panel.open = true;
+  document.hidden = true;
+  await panel.ontoggle();
+  document.hidden = false;
+  get('observation-view').hidden = true;
+  await panel.ontoggle();
+  assert.equal(calls.length,0);
+  get('observation-view').hidden = false;
+  await panel.ontoggle();
+  assert.equal(get('mock54-result').hidden,false);
+  assert.equal(get('mock54-orders').children.length,1);
+  assert.equal(get('mock54-metrics').children.length,5);
+  assert.equal(refresh.disabled,true);
+  response.ok = false;
+  await panel.ontoggle();
+  assert.equal(get('mock54-result').hidden,true);
+  assert.equal(get('mock54-metrics').children.length,0);
+  assert.equal(get('mock54-orders').children.length,0);
+  assert.equal(calls.length,2);
+  for (const {url,options} of calls) {
+    assert.equal(url,'/mock54');
+    assert.equal(options.method,'GET');
+    assert.equal(options.redirect,'error');
+    assert.equal(options.headers['X-Argos-Session'],'session');
+    assert.equal(options.body,undefined);
+  }
+});
+
+test('Balance refresh requires one explicit click on the default session and cannot submit an order', async () => {
+  const {get,calls,response,panel,refresh} = mockBrowser();
+  panel.open = true;
+  panel.dataset = {mode:'verification'};
+  response.json = async () => balanceSnapshot;
+  await panel.ontoggle();
+  assert.equal(refresh.disabled,true);
+  await refresh.onclick();
+  assert.equal(calls.length,1);
+  panel.dataset.mode = 'default';
+  await panel.ontoggle();
+  assert.equal(refresh.disabled,false);
+  assert.equal(get('mock54-balance').children.length,6);
+  response.status = 202;
+  await Promise.all([refresh.onclick(),refresh.onclick()]);
+  assert.equal(refresh.disabled,true);
+  await refresh.onclick();
+  assert.equal(calls.length,3);
+  assert.equal(calls[2].url,'/mock54/balance');
+  const {options} = calls[2];
+  assert.equal(options.method,'POST');
+  assert.equal(options.headers['X-Argos-Session'],'session');
+  assert.equal(options.headers['Content-Type'],'application/json');
+  assert.deepEqual(JSON.parse(options.body),{action:'refresh'});
+  response.status = 200;
+  response.json = async () => ({...balanceSnapshot,balance_busy:true});
+  await panel.ontoggle();
+  assert.equal(refresh.disabled,true);
+  response.json = async () => balanceSnapshot;
+  await panel.ontoggle();
+  assert.equal(refresh.disabled,false);
+  assert.equal(calls.filter(c => c.options.method === 'POST').length,1);
+});
+
+test('A failed broker read never retries through the automatic local poll', async () => {
+  const {get,calls,response,panel,refresh} = mockBrowser();
+  panel.open = true;
+  panel.dataset = {mode:'default'};
+  response.json = async () => balanceSnapshot;
+  await panel.ontoggle();
+  response.ok = false;
+  await refresh.onclick();
+  assert.equal(refresh.disabled,true);
+  assert.match(get('mock54-balance-status').textContent,/실패/);
+  assert.equal(get('mock54-balance').hidden,true);
+  response.ok = true;
+  await panel.ontoggle();
+  assert.match(get('mock54-balance-status').textContent,/이전 조회 결과/);
+  assert.deepEqual(calls.map(c => c.options.method),['GET','POST','GET']);
 });
 
 test('A missing quote, receipt time or hypothetical return never becomes a zero measurement', () => {

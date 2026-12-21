@@ -90,8 +90,72 @@
     return [...days,{day:s.day,profit:s.day_profit}];
   }
 
+  // The broker's mock ledger is never combined with local rehearsals, trade controls or replay.
+  const mockStates = {empty:'저장된 키움 모의 주문 기록이 없습니다.',watching:'새 판단 대기 중',
+    pending:'주문 결과 확인 중',blocked:'신규 주문 차단 · 대조 필요',matched:'대조 일치',
+    stopped:'검증 중지',partial:'일부 항목 확인 필요'};
+  const mockActions = {submit:'매수',amend:'정정',cancel:'취소'};
+  const mockOrders = {pending:'대기',accepted:'접수',rejected:'거절',unknown:'미확인',
+    filled:'체결',cancelled:'취소',amended:'정정'};
+  const masked = id => text(id) && /^[*•…]{1,16}\d{0,4}$/.test(id) ? id : '—';
+  const optional = v => v === null || integer(v);
+  const mockTime = t => t === null || (date(t) && /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d\d:\d\d)$/.test(t));
+
+  function mock54View(s) {
+    if (s?.environment !== 'kiwoom-mock' || s.locked !== true || s.account !== 'default'
+        || ![undefined,'unverified','switched','verified'].includes(s.account_state)
+        || s.strategy !== 'price-volume.5m.v1' || s.symbol !== '005930'
+        || !text(s.status) || !Object.hasOwn(mockStates,s.status)
+        || ![s.updated,s.last_ok,s.expires_at].every(mockTime)
+        || ![s.max_qty,s.max_price,s.max_total,s.filled].every(integer)
+        || ![s.reserved,s.fees,s.held,s.available].every(optional)
+        || !Array.isArray(s.orders) || s.orders.length > 100
+        || (s.status === 'empty' && (s.orders.length || s.filled))) return null;
+    const unverified = s.account_state === 'unverified';
+    const switched = s.account_state === 'switched';
+    if (unverified) {
+      return {message:'계좌 확인 전입니다. 키움 잔고 새로고침으로 등록된 모의 계좌를 확인하세요.',
+        empty:true,rows:[],balance:{busy:s.balance_busy === true,error:s.balance_error === true,at:null,metrics:[]}};
+    }
+    const rows = [];
+    for (const order of s.orders) {
+      if (!text(order?.operation) || !Object.hasOwn(mockActions,order.operation)
+          || !text(order.status) || !Object.hasOwn(mockOrders,order.status)
+          || order.qty !== 1 || !integer(order.price) || ![0,1].includes(order.filled)
+          || !mockTime(order.sent_at ?? null) || !optional(order.execution ?? null)
+          || (order.execution && (!order.filled || order.execution > order.price))
+          || !code(order.decision_id) || !code(order.request_id)) return null;
+      rows.push([order.sent_at ?? null, mockActions[order.operation], mockOrders[order.status], qty(order.qty),
+        order.price ? won(order.price) : '—', qty(order.filled), order.execution ? won(order.execution) : '—', masked(order.order_id),
+        masked(order.fill_id), order.decision_id + '\n' + order.request_id]);
+    }
+    // Only fixed Korean notices are displayable. Never echo remote errors or raw identifiers.
+    const reason = text(s.reason) && /^[가-힣 ·.,!?()/]{1,160}$/.test(s.reason) ? s.reason : '';
+    if (s.status === 'matched' && (!rows.length || s.orders.some(o =>
+      !['filled','amended','cancelled'].includes(o.status) &&
+      !(o.operation === 'cancel' && o.status === 'accepted')))) return null;
+    const message = reason && ['empty','watching','stopped'].includes(s.status)
+      ? reason : [mockStates[s.status],reason].filter(Boolean).join(' · ');
+    const warn = ['blocked','partial'].includes(s.status) || s.orders.some(o => o.status === 'unknown');
+    const balance = typeof s.balance_busy === 'boolean' && typeof s.balance_error === 'boolean'
+      && mockTime(s.balance_at) && [s.deposit,s.cash].every(v => v === null || Number.isSafeInteger(v))
+      && optional(s.sellable) ? {
+        busy:s.balance_busy,error:s.balance_error,at:s.balance_at,
+        metrics:[['현재 예수금',won(s.deposit)],['D+2 추정예수금',won(s.cash)],['주문 가능액',won(s.available)],
+          ['005930 보유',qty(s.held)],['005930 매도 가능',qty(s.sellable)]]
+      } : null;
+    if (switched) return {message:'모의 계좌가 변경되었습니다. 이전 계좌의 주문 기록은 숨겼습니다.',
+      empty:true,rows:[],balance};
+    return {message,warn,rows,empty:s.status === 'empty',
+      balance,metrics:[['총 체결',qty(s.filled)],...(balance ? [] : [['보유',qty(s.held)],['주문 가능액',won(s.available)]]),
+        ['예약금',won(s.reserved)],['비용',won(s.fees)]],
+      limits:[['최대 수량',qty(s.max_qty)],['주당 한도',won(s.max_price)],['총 한도',won(s.max_total)]],
+      account:s.account,strategy:s.strategy,symbol:symbol(s.symbol),
+      updated:s.updated,last_ok:s.last_ok,expires_at:s.expires_at};
+  }
+
   if (typeof module !== 'undefined') {
-    module.exports = {validState, validReport, command, bySymbol, ms, won, allocation, series};
+    module.exports = {validState, validReport, command, bySymbol, ms, won, allocation, series, mock54View};
     return;
   }
 
@@ -207,7 +271,7 @@
     return mark;
   }
 
-  function drawBalance(s) {
+  function drawAllocation(s) {
     const rows = allocation(s);
     const segments = dash('shares');
     const legend = dash('legend');
@@ -273,7 +337,7 @@
       drawSeries();
       dash('chart-range').textContent = '당일 평가 포함';
     } else {
-      drawBalance(s);
+      drawAllocation(s);
       dash('chart-range').textContent = s ? '미체결 '+count(s.open_orders.length) : '';
     }
   }
@@ -328,7 +392,7 @@
   function paper() {
     const s = finished ? null : state;
     dash('equity').textContent = won(s?.equity);
-    dash('day').textContent = (s ? '모의일 ' + s.day + ' · ' : '') + '로컬 원장 · 증권사 잔고 미조회';
+    dash('day').textContent = (s ? '모의일 ' + s.day + ' · ' : '') + '로컬 원장 · 키움 모의 잔고와 별도';
     fields(dash('money'),[
       ['당일 순손익',won(s?.day_profit),s?.day_profit > 0 ? 'positive' : s?.day_profit < 0 ? 'negative' : ''],
       ['당일 수수료·세금',won(integer(s?.daily_fees) && integer(s.daily_taxes) ? s.daily_fees + s.daily_taxes : null)],
@@ -583,6 +647,95 @@
 
   const visible = () => (!get('observation-view').hidden || !get('dashboard-view').hidden || !get('system-view').hidden) && !document.hidden;
 
+  const mockPanel = get('mock54');
+  const refreshBalance = get('mock54-refresh');
+  let mockPending = null, balance = null, balanceFailed = false;
+  const mockVisible = () => mockPanel.open && !get('observation-view').hidden && !document.hidden && !finished;
+  function drawBalance() {
+    const mode = mockPanel.dataset?.mode, status = get('mock54-balance-status');
+    const totals = get('mock54-balance');
+    const failed = balanceFailed || balance?.error;
+    refreshBalance.disabled = !!mockPending || mode !== 'default' || !balance || balance.busy;
+    status.className = failed ? 'ops-error' : 'ops-note';
+    status.textContent = [
+      balance?.busy ? '키움 모의 잔고 조회 중입니다.' :
+        failed ? '잔고 조회에 실패했습니다. 자동 재요청하지 않습니다. 주문은 잠겨 있습니다.' :
+        !balance ? '잔고 조회 기능을 확인할 수 없습니다. 앱 버전과 연결 상태를 확인하세요.' :
+        !balance.at ? '저장된 잔고가 없습니다.' : '',
+      mode === 'verification' ? '주문 검증 중에는 저장된 잔고만 볼 수 있습니다.' :
+        mode !== 'default' ? '기본 프로필의 일반 앱에서 새로고침할 수 있습니다.' : '',
+      balance?.at && (failed || balance.busy) ? '아래는 이전 조회 결과입니다.' : ''
+    ].filter(Boolean).join(' ');
+    totals.hidden = !balance?.at;
+    fields(totals,totals.hidden ? [] : [...balance.metrics,['마지막 조회 · 한국 시각',timestamp(balance.at)]]);
+  }
+
+  function showMock(view) {
+    balance = view?.balance ?? null;
+    const status = get('mock54-status');
+    status.className = !view || view.warn ? 'ops-error' : 'ops-note';
+    status.textContent = view?.message || '키움 모의 주문 기록을 확인할 수 없습니다. 앱 버전과 연결 상태를 확인하세요.';
+    get('mock54-result').hidden = !view || view.empty;
+    if (!view || view.empty) {
+      for (const id of ['metrics','info','limits','orders']) get('mock54-' + id).replaceChildren();
+      return;
+    }
+    fields(get('mock54-metrics'),view.metrics);
+    fields(get('mock54-info'),[['환경 · 계좌 별칭','키움 모의 · ' + view.account],
+      ['종목',view.symbol],['전략',view.strategy],['마지막 정상',timestamp(view.last_ok)],
+      ['기록 시각',timestamp(view.updated)]]);
+    fields(get('mock54-limits'),[...view.limits,['승인 기한',timestamp(view.expires_at)],['화면 주문','잠금']]);
+    drawRows('mock54-orders',view.rows.map(([stamp,...cells]) => [timestamp(stamp),...cells]),
+      '주문 요청 내역이 없습니다.');
+  }
+
+  function clearMock() {
+    // Discard pending response ownership as well as the already-rendered account.
+    mockPending = null;
+    balanceFailed = false;
+    showMock(null);
+    drawBalance();
+    get('mock54-status').textContent = '모의 계좌 확인 대기 중';
+    get('mock54-balance-status').textContent = '';
+  }
+
+  async function loadMock(refresh = false) {
+    if (mockPending || !mockVisible()) return;
+    if (refresh && (refresh !== true || refreshBalance.disabled || mockPanel.dataset?.mode !== 'default'
+        || !balance || balance.busy)) return;
+    const tag = mockPending = {};
+    refreshBalance.disabled = true;
+    const options = {method:'GET',headers:{'X-Argos-Session':token},
+      cache:'no-store',redirect:'error',signal:AbortSignal.timeout(refresh ? 12000 : 4000)};
+    if (refresh) {
+      options.method = 'POST';
+      options.headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify({action:'refresh'});
+      get('mock54-balance-status').textContent = '키움 모의 잔고를 요청했습니다.';
+    }
+    try {
+      const response = await fetch(refresh ? '/mock54/balance' : '/mock54',options);
+      const view = response.ok ? mock54View(await response.json()) : null;
+      if (tag !== mockPending || !mockVisible()) return;
+      if (refresh) {
+        if (!view?.balance || ![200,202].includes(response.status)) throw Error();
+        balanceFailed = false;
+        if (response.status === 202) view.balance.busy = true;
+      }
+      showMock(view);
+    } catch {
+      if (tag !== mockPending) return;
+      if (refresh) balanceFailed = true;
+      showMock(null);
+    } finally {
+      if (tag === mockPending) {
+        mockPending = null;
+        if (mockVisible()) drawBalance();
+        else clearMock();
+      }
+    }
+  }
+
   async function load(body = null, run = '', automatic = false) {
     if (finished || sendingCommand || (automatic && pending)) return;
     const requestTag = pending = {};
@@ -662,12 +815,26 @@
   for (const id of ['show-dashboard','show-system','system-refresh']) {
     get(id).addEventListener('click',() => { selected = inspect = ''; paper(); load(); health(); });
   }
-  get('show-observation').addEventListener('click',() => { selected = ''; load(); });
+  dash('mock54').disabled = false;
+  dash('mock54').addEventListener('click',() => {
+    get('show-observation').click();
+    mockPanel.open = true;
+    mockPanel.querySelector('summary').focus({preventScroll:true});
+    mockPanel.scrollIntoView({block:'start'});
+  });
+  document.addEventListener('argos:mock54-scope',drawBalance);
+  document.addEventListener('argos:mock54-key-change',clearMock);
+  for (const tab of document.querySelectorAll('.screens [aria-controls]')) {
+    if (tab.id !== 'show-observation') tab.addEventListener('click',clearMock);
+  }
+  mockPanel.addEventListener('toggle',() => mockVisible() ? loadMock() : clearMock());
+  refreshBalance.addEventListener('click',() => loadMock(true));
+  get('show-observation').addEventListener('click',() => { selected = ''; load(); loadMock(); });
   dash('stop').addEventListener('click',() => { if (state?.paper_enabled) request('off'); });
   dash('refresh').addEventListener('click',() => { request(); load(); health(); });
   obs('dataset').addEventListener('click',() => training(false));
   obs('download').addEventListener('click',() => training(true));
-  obs('refresh').addEventListener('click',() => load(null,selected));
+  obs('refresh').addEventListener('click',() => { load(null,selected); loadMock(); });
   obs('history').addEventListener('change',() => load(null,obs('history').value));
   for (const [action,key] of [['demo','sample'],['rehearse','scenario'],['kiwoom_fixture','scenario'],['verify'],['stop']]) {
     obs(action).addEventListener('click',() => {
@@ -679,9 +846,13 @@
     if (current?.report) { selectedRow = ''; obs('scroll').scrollTop = 0; decisions(); }
   });
   new ResizeObserver(drawChart).observe(obs('chart'));
-  document.addEventListener('visibilitychange',() => { if (visible()) load(null,selected); });
+  document.addEventListener('visibilitychange',() => {
+    if (visible()) load(null,selected);
+    if (document.hidden) clearMock();
+    else loadMock();
+  });
   let poll = 0;
-  setInterval(() => { if (visible()) health(); },5000);
+  setInterval(() => { if (visible()) health(); loadMock(); },5000);
   setInterval(() => {
     if (visible() && current && (current.busy || ++poll % 6 === 0)) load(null,selected,true);
   },1000);

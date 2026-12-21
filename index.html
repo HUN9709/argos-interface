@@ -73,29 +73,35 @@
       <strong class="brand short-brand">ARGOS</strong>
       <span id="link">로컬 연결 확인 중</span>
       <time id="session-time" aria-label="현재 한국 시각"></time>
-      <span class="ops-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V7a4 4 0 1 1 8 0v4m-4 4v2"/></svg>외부 주문 잠금</span>
+      <span class="ops-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V7a4 4 0 1 1 8 0v4m-4 4v2"/></svg><span id="session-lock">화면 주문 잠금</span></span>
       <a href="dashboard.html" target="_blank" rel="noopener">예시 대시보드 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M5 5h10v10"/></svg></a>
       <button data-action="exit" disabled>앱 종료</button>
     </div>
   </header>
+  <aside class="wrap" id="mock54-banner" role="alert" hidden>
+    <strong>키움 모의 주문 검증 중 · 별도 도구에서 승인된 주문을 보낼 수 있습니다.</strong>
+    <p>기본 모의 계좌 · 삼성전자(005930) 지정가 매수 최대 2주 · 주당 20만 원, 총 40만 원 이하 · 정정·취소 포함 · 2026년 12월 21일 15시까지</p>
+    <p>브라우저에서는 주문을 보낼 수 없습니다. 중지하려면 <b>트레이 일시정지</b> 또는 <b>매매 관찰 → 관찰·수집 중지</b>를 사용하세요. 이전 기록은 <b>매매 관찰 → 키움 모의 잔고·주문 대조</b>에서 확인하세요.</p>
+  </aside>
   <main class="wrap ops" id="dashboard-view">
     <div class="title bar">
       <div>
         <h1>대시보드</h1>
         <p class="ops-sub" id="dash-account">로컬 모의</p>
       </div>
+      <button id="dash-mock54" class="ops-primary" disabled>키움 모의 계좌 잔고 보기 →</button>
       <button id="dash-refresh" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11A8 8 0 1 0 19 16M20 5v6h-6"/></svg>새로고침</button>
     </div>
     <div class="dash-head">
       <section class="dash-account-card">
         <div class="bar">
-          <h2>가상 순자산</h2>
+          <h2>로컬 연습 계좌 · 가상 순자산</h2>
           <button class="ops-link" data-go="paper">모의 계좌 →</button>
         </div>
         <div class="dash-balance">
           <div>
             <strong class="ops-number" id="dash-equity">—</strong>
-            <p id="dash-day">로컬 원장 · 증권사 잔고 미조회</p>
+            <p id="dash-day">로컬 원장 · 키움 모의 잔고와 별도</p>
           </div>
           <div class="bar">
             <span id="dash-paper">거래 상태 미확인</span>
@@ -169,11 +175,39 @@
       <button id="obs-stop" class="ops-stop" disabled>관찰·수집 중지</button>
     </div>
     <div class="ops-banner">
-      <div><strong>외부 주문 잠금</strong><p id="obs-lock">주문 허가를 확인하지 못했습니다.</p></div>
+      <div><strong>관찰 화면의 외부 주문 잠금</strong><p id="obs-lock">주문 허가를 확인하지 못했습니다.</p></div>
       <button class="ops-link" data-go="feed">관심 종목·시세 수집 →</button>
     </div>
     <p class="ops-note" id="obs-status" role="status"></p>
     <p class="ops-error" id="obs-error" role="alert"></p>
+    <section class="mock54-panel">
+      <details id="mock54">
+        <summary>키움 모의 잔고·주문 대조 <span class="ops-badge">조회 전용</span></summary>
+        <div class="bar mock54-balance-head">
+          <h3>키움 모의 계좌 잔고</h3>
+          <button id="mock54-refresh" class="ops-primary" type="button" disabled>키움 잔고 새로고침</button>
+        </div>
+        <p class="ops-note">저장된 마지막 잔고를 표시합니다. 새로고침을 누를 때만 키움 모의 서버에 잔고를 요청합니다.</p>
+        <p id="mock54-balance-status" class="ops-note" role="status">통합 앱에서 확인할 수 있습니다.</p>
+        <dl id="mock54-balance" class="ops-metrics" hidden></dl>
+        <h3 class="ops-rule">키움 모의 주문 대조</h3>
+        <p class="ops-note">키움 모의 주문은 별도 검증 도구가 이 PC의 전용 원장에 기록합니다. 매매 관찰의 ‘외부 요청’이 0건이어도 이 원장에는 주문이 있을 수 있습니다. 이 화면은 주문을 보내지 않으며 앱 재시작 후 주문은 자동으로 재개되지 않습니다.</p>
+        <p id="mock54-status" role="status" class="ops-note">통합 앱에서 확인할 수 있습니다.</p>
+        <div id="mock54-result" hidden>
+          <dl id="mock54-metrics" class="ops-metrics"></dl>
+          <div class="ops-columns">
+            <dl id="mock54-info" class="ops-list"></dl>
+            <dl id="mock54-limits" class="ops-list"></dl>
+          </div>
+          <div class="scroll" tabindex="0" role="region" aria-label="키움 모의 주문별 접수·체결 기록">
+            <table>
+              <thead><tr><th>요청 시각</th><th>요청</th><th>상태</th><th>수량</th><th>지정가</th><th>체결</th><th>체결가</th><th>주문 번호</th><th>체결 번호</th><th>판단 ID / 요청 ID</th></tr></thead>
+              <tbody id="mock54-orders"></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+    </section>
     <section class="ops-columns">
       <div>
         <h2>5분봉 판단</h2>

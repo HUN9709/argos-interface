@@ -536,8 +536,14 @@ async function showProfile() {
   try {
     const response = await fetch('/scope', {headers:{'X-Argos-Session':token}, signal:AbortSignal.timeout(6000)});
     if (!response.ok) throw new Error('profile');
-    const {owner, account, environment, temporary} = await response.json();
+    const {owner, account, environment, temporary, mock54} = await response.json();
     if (environment !== 'local-paper' || !owner || !account) throw new Error('profile');
+    get('mock54-banner').hidden = mock54 !== true;
+    get('session-lock').textContent = mock54 === true ? '브라우저 주문 잠금' : '외부 주문 잠금';
+    get('mock54').dataset.mode = mock54 === true ? 'verification'
+      : owner === 'local' && account === 'default' && temporary === false
+        && (mock54 === undefined || mock54 === false) ? 'default' : 'unavailable';
+    document.dispatchEvent(new CustomEvent('argos:mock54-scope'));
     profile.textContent = '로컬 모의 · 사용자 ' + owner + ' · 계좌 ' + account
       + (temporary ? ' · 임시 계좌' : '');
   } catch {
