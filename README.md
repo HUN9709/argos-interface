@@ -1,5 +1,15 @@
 # ARGOS 인터페이스
 
+## Python 환경
+
+[기준 버전](.python-version)은 Windows x64 CPython 3.13.9이며 [지원 범위](pyproject.toml)는 3.11~3.13이다. 저장소 루트에서 PowerShell 7으로 `.\setup.ps1`을 실행하면 [기본 의존성](requirements.txt)을 새 `.venv`에 설치하고 검사한다. 다른 인터프리터는 `-PythonExe D:\Python313\python.exe`로 지정한다. 기존 경로는 변경하지 않는다. 별도 경로는 `-Environment D:\venvs\argos-interface`, 오프라인 휠 폴더는 `-Wheelhouse D:\wheels`로 선택한다.
+
+스크립트를 실행할 수 없다면 `py -3.13 -m venv .venv` 후 `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`를 실행한다. 아래 예시의 `python` 자리에 가상환경의 `.\.venv\Scripts\python.exe`를 사용한다.
+
+브라우저 없이 진행하는 JavaScript 시험에는 Node.js 20 이상이 필요하다.
+
+## 모듈 개요
+
 통합 앱의 **대시보드**에서 독립 감시 응답, 앱 자원 사용량, 최근 알림과 로컬 백업 이력을 확인한다. **매매 관찰 → 키움 규격 시험**은 새 합성 시세로 이 PC의 모의 서버만 사용한다. 완료된 기록에서 **자료 검증 → JSON 저장**으로 판단 시점과 이후 가격을 분리한 자료를 받을 수 있다. 실수신 학습에 사용할 수 있는 건수는 따로 표시한다.
 
 `argos-interface`는 [통합 화면](index.html)과 [독립 예시 대시보드](dashboard.html)를 제공한다. 독립 예시는 브라우저에서 직접 열거나 이 폴더에서 아래 명령으로 실행한다. 다른 모듈이나 API 키가 필요 없다.
